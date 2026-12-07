@@ -67,6 +67,21 @@ class TestAuth:
         r = requests.post(f"{API}/auth/session", json={"session_id": "fake_123"}, timeout=30)
         assert r.status_code == 401
 
+    # iteration 2: a session_token passed as session_id must be rejected; missing body -> 422
+    def test_session_token_as_session_id(self):
+        r = requests.post(f"{API}/auth/session", json={"session_id": TOKEN}, timeout=30)
+        assert r.status_code == 401
+
+    def test_session_missing_body(self):
+        r = requests.post(f"{API}/auth/session", json={}, timeout=30)
+        assert r.status_code == 422
+
+    def test_session_fake_id_hash_like(self):
+        # value extracted by the frontend regex can contain URL-decoded chars
+        r = requests.post(f"{API}/auth/session", json={"session_id": "abc def/xyz"}, timeout=30)
+        assert r.status_code == 401
+
+
     def test_logout_invalidates(self, other_user):
         uid, _ = other_user
         tok = f"test_session_logout_{uuid.uuid4().hex[:8]}"

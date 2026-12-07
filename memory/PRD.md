@@ -17,6 +17,9 @@ User choices: import via link, pasted text, screenshot/photo; servings adjuster,
 - Recipe detail: hero, times, category change, favorite, servings scaling, steps, source link, delete
 - Cook mode: one step at a time, big text, ingredients sheet, keep-awake (native)
 
+## Fixes (2026-12-07)
+- Phone Google sign-in hardened: late 401s no longer wipe a new session, stale launch session_id never resent, Android deep-link wait, offline keeps session, queries refetch after sign-in
+
 ## Backlog
 - P1: edit recipe text/ingredients manually; store uploaded photo as recipe image (object storage)
 - P1: share-sheet import from Instagram/Facebook apps (needs native build)

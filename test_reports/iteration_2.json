@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 2 (backend and frontend): Google sign-in bug on Android plus regression. Backend: 25/25 pytest checks pass (3 new: a session_token sent as session_id gives 401, an empty body gives 422, a fake id with special characters gives 401). /auth/me with the test token gives 200. Indexes exist on users (email, user_id), user_sessions (session_token, user_id, TTL) and recipes. Frontend on Expo web (390x844): a logged-out load shows the login screen with no /api calls, so the 401 spam is gone. Injecting the token shows the library. Logout (with a temporary session) calls POST /auth/logout, removes the token and shows the login screen. Injecting the token again shows the library. /#session_id=fake123 gives POST /api/auth/session 401 and login-error 'Erreur de connexion. Veuillez réessayer.'. The Google button goes to auth.emergentagent.com/?redirect=<origin>/. A mocked successful exchange (route intercept) stores the token and shows the library. Regression passes: text import (AI), recipe detail, servings 4 to 5, cook mode (Étape 1 sur 3, then 2 sur 3), close back to detail, and back. The code changes match the recipe: Linking.createURL(''), openAuthSessionAsync on native only, url listener added before the session, 3s poll then getInitialURL, regex on hash and query, the sentSessionIds guard removed on failure, the token in SecureStore on native, the late-401 guard in api.ts, no retry on AuthError, and queryClient.clear(). Three auth bugs remain (see action_items). Real Google OAuth on an Android phone could not be tested here.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/session", "issue": "data['email'] and data['session_token'] raise KeyError and give a 500 if Emergent returns an unexpected payload. An httpx timeout or connection error also gives a 500 instead of a clean 502 or 401."},
+      {"endpoint": "current_user", "issue": "The session_token cookie is checked before the Bearer header. A stale cookie on web overrides a fresh Bearer token. Low impact."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Web sign-in: session_id stays in the URL", "issue": "After a successful exchange, auth.tsx removes the session_id with history.replaceState. expo-router then calls its own replaceState and writes '/#session_id=...' back (seen by patching history.replaceState). The final href still contains #session_id, so every reload sends the session_id to /api/auth/session again.", "affected_testIDs": ["login-error", "library-screen"]},
+      {"flow": "Startup: a session_id in the URL blocks the stored token", "issue": "In the init effect (auth.tsx:95-99), when a session_id is in the URL or in getInitialURL, the code exchanges it and returns, so the stored token is never checked. Verified on web: a valid stored token plus a stale /#session_id gives the login screen with an error. On native, Linking.getInitialURL() keeps the launch URL for the whole app process, so a JS reload or a cold start from the auth redirect replays a used session_id. login() also falls back to getInitialURL() (auth.tsx:135), which can return an old launch URL.", "affected_testIDs": ["login-error"]},
+      {"flow": "Startup: a network error logs the user out", "issue": "The init effect's catch around api('/auth/me') (auth.tsx:103-108) calls clearSession() for any error, not only AuthError. Verified: aborting /auth/me (offline) deletes the stored token and shows the login screen. On a phone with a weak connection at launch, the user loses a valid session.", "affected_testIDs": ["login-screen"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_recipe_app.py", "/app/backend/tests/seed_ui_session.py", "/app/test_reports/pytest/pytest_results_iter2.xml"],
+  "action_items": [
+    "auth.tsx init effect: if the session_id exchange fails, continue to the stored-token check instead of returning. Also skip the exchange when the session_id has already been used: keep the last used id in storage, because sentSessionIds lives only in memory and does not survive a reload.",
+    "Web: clear the session_id through expo-router (for example router.replace('/') after setUser), or remove it at module load in auth.tsx before the router reads the URL. Raw history.replaceState is overwritten by expo-router.",
+    "auth.tsx:107: call clearSession() only when the error is an AuthError. On a network error, keep the token and show a retry or offline state.",
+    "auth.tsx:135: do not fall back to Linking.getInitialURL() in login() unless it changed since app start (it may be the old launch URL). Use the url-event capture and result.url instead.",
+    "Optional: on Android Expo Go, log Linking.createURL('') and result.type in the device console so the user can confirm the redirect (exp://...) gets back to the app. Real-device testing is still needed.",
+    "Backend /auth/session: use .get() and catch httpx errors so a bad payload or timeout gives 401 or 502, not 500."
+  ],
+  "critical_code_review_comments": [
+    "api.ts late-401 guard (sentToken === token) and AuthError without a network call: correct.",
+    "query-client retry skips AuthError: correct. queryClient.clear() runs on sign-in and on logout: correct.",
+    "Token storage: SecureStore on native, the AsyncStorage/localStorage shim on web. No AsyncStorage on native. No api.emergent.sh in the frontend.",
+    "No deprecated Expo packages were found in the reviewed auth files."
+  ],
+  "updated_files": ["/app/backend/tests/test_recipe_app.py (added 3 auth tests)"],
+  "success_rate": {"backend": "100% (25/25)", "frontend": "~85% (all requested flows pass; 3 auth robustness bugs found)"},
+  "seed_data_creation": "Temporary session test_session_ui_logout_t1 (deleted by the UI logout). Recipe rec_5243228d7437 (TEST_Omelette iter2) created by the UI import, then deleted by id. The seeded token test_session_token_123 is still present, and user_test01 still has 2 recipes.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use page.add_init_script to set localStorage auth_token (evaluate right after the first load can race). page.goto to the same path with only a hash change does not reload: go to about:blank first. To test a successful exchange, mock it with page.route('**/api/auth/session') returning {session_token:'test_session_token_123', user:{...}}. Use seed_ui_session.py for a disposable logout session.",
+  "rca_of_issue": "Android Google sign-in cannot be reproduced here. The native logic now matches the recipe, but two problems found here can cause a failed or lost login on a phone. (1) A replayed session_id: getInitialURL keeps the launch URL, and the init effect returns early on a failed exchange without using the stored token, so the user sees 'Erreur de connexion' even after a successful login. (2) Any network error on /auth/me at startup deletes the token. Reproduced on web: a stale #session_id plus a valid token gives the login error, and an aborted /auth/me gives the token deleted. On web the session_id hash also stays after login because expo-router overwrites the replaceState."
+}

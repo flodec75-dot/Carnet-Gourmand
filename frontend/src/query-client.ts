@@ -4,4 +4,13 @@
 // handlers; inside components useQueryClient() returns this same instance.
 import { QueryClient } from "@tanstack/react-query";
 
-export const queryClient = new QueryClient();
+import { AuthError } from "@/src/api";
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Never retry auth failures: the gate sends the user to login instead.
+      retry: (count, error) => !(error instanceof AuthError) && count < 2,
+    },
+  },
+});

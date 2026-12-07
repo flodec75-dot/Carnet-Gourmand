@@ -35,10 +35,14 @@ export const CATEGORIES = ["Apéritif", "Entrée", "Plat", "Dessert", "Boisson",
 export const PLACEHOLDER_IMAGE =
   "https://images.unsplash.com/photo-1559811814-e2c57b5e69df?crop=entropy&cs=srgb&fm=jpg&q=70&w=900";
 
-async function handle<T>(res: Response): Promise<T> {
+export class AuthError extends Error {}
+
+async function handle<T>(res: Response, sentToken: string | null): Promise<T> {
   if (res.status === 401) {
-    onUnauthorized();
-    throw new Error("Session expirée, reconnectez-vous.");
+    // Only log out if the rejected token is still the current one; a late 401 from a
+    // request sent before sign-in finished must not wipe the fresh session.
+    if (sentToken && sentToken === token) onUnauthorized();
+    throw new AuthError("Session expirée, reconnectez-vous.");
   }
   if (!res.ok) {
     let msg = "Une erreur est survenue.";
@@ -52,23 +56,24 @@ async function handle<T>(res: Response): Promise<T> {
 }
 
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const sent = token;
+  if (!sent) throw new AuthError("Non connecté.");
   const res = await fetch(`${BASE_URL}/api${path}`, {
     method: init.method ?? "GET",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${sent}` },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
-  return handle<T>(res);
+  return handle<T>(res, sent);
 }
 
 export async function uploadRecipeImage(file: LocalFile): Promise<Recipe> {
+  const sent = token;
+  if (!sent) throw new AuthError("Non connecté.");
   const res = await uploadForm(`${BASE_URL}/api/import/image`, {
     files: { image: file },
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: { Authorization: `Bearer ${sent}` },
   });
-  return handle<Recipe>(res as unknown as Response);
+  return handle<Recipe>(res as unknown as Response, sent);
 }
 
 export function formatQty(q: number | null, factor: number): string {

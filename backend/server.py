@@ -148,14 +148,18 @@ async def current_user(request: Request) -> dict:
 
 @api.post("/auth/session")
 async def auth_session(body: SessionIn, response: Response):
-    async with httpx.AsyncClient(timeout=20) as hc:
-        r = await hc.get(
-            "https://api.emergent.sh/auth/v1/env/oauth/session-data",
-            headers={"X-Session-ID": body.session_id},
-        )
-    if r.status_code != 200:
+    try:
+        async with httpx.AsyncClient(timeout=20) as hc:
+            r = await hc.get(
+                "https://api.emergent.sh/auth/v1/env/oauth/session-data",
+                headers={"X-Session-ID": body.session_id},
+            )
+        data = r.json() if r.status_code == 200 else None
+    except Exception as exc:
+        logger.warning("session-data failed: %s", exc)
+        raise HTTPException(502, "Service de connexion indisponible")
+    if not isinstance(data, dict) or not data.get("email") or not data.get("session_token"):
         raise HTTPException(401, "Session Google invalide")
-    data = r.json()
     email = data["email"]
     existing = await db.users.find_one({"email": email}, {"_id": 0})
     if existing:

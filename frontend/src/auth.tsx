@@ -1,14 +1,18 @@
 import * as Linking from "expo-linking";
+import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 
-import { BASE_URL, User, api, setAuthToken, setUnauthorizedHandler } from "@/src/api";
+import { AuthError, BASE_URL, User, api, setAuthToken, setUnauthorizedHandler } from "@/src/api";
+import { queryClient } from "@/src/query-client";
 import { storage } from "@/src/utils/storage";
 
 WebBrowser.maybeCompleteAuthSession();
 
 const TOKEN_KEY = "auth_token";
+const USER_KEY = "auth_user";
+const LAST_SID_KEY = "auth_last_session_id";
 const sentSessionIds = new Set<string>();
 
 const extractSessionId = (url?: string | null) => {
@@ -34,15 +38,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const captured = useRef<string | null>(null);
 
+  // Screens may mount behind the splash before the token is restored; refetch once signed in.
+  useEffect(() => {
+    if (user) queryClient.invalidateQueries();
+  }, [user]);
+
   const clearSession = useCallback(async () => {
     await storage.secureRemove(TOKEN_KEY);
+    await storage.removeItem(USER_KEY);
     setAuthToken(null);
+    queryClient.clear();
     setUser(null);
   }, []);
 
-  const exchange = useCallback(async (sessionId: string) => {
-    if (sentSessionIds.has(sessionId)) return;
+  const exchange = useCallback(async (sessionId: string, silent = false): Promise<boolean> => {
+    if (sentSessionIds.has(sessionId)) return false;
     sentSessionIds.add(sessionId);
+    await storage.setItem(LAST_SID_KEY, sessionId);
     setSigningIn(true);
     setError(null);
     try {
@@ -51,19 +63,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session_id: sessionId }),
       });
-      if (!res.ok) throw new Error("exchange failed");
+      if (!res.ok) throw new Error(`exchange failed ${res.status}`);
       const data = await res.json();
       await storage.secureSet(TOKEN_KEY, data.session_token);
+      await storage.setItem(USER_KEY, JSON.stringify(data.user));
       setAuthToken(data.session_token);
+      queryClient.clear();
       setUser(data.user);
+      console.log("[auth] signed in", data.user?.email);
       if (Platform.OS === "web" && typeof window !== "undefined") {
-        const url = new URL(window.location.href);
-        url.searchParams.delete("session_id");
-        url.hash = url.hash.replace(/[#&]?session_id=[^&#]+/, "");
-        window.history.replaceState(window.history.state, "", url.toString());
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}`);
+        router.replace("/");
       }
-    } catch {
-      setError("Erreur de connexion. Veuillez réessayer.");
+      return true;
+    } catch (e) {
+      console.log("[auth] exchange error", String(e));
+      if (!silent) setError("Erreur de connexion. Veuillez réessayer.");
+      return false;
     } finally {
       setSigningIn(false);
     }
@@ -74,6 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearSession();
     });
     const sub = Linking.addEventListener("url", ({ url }) => {
+      console.log("[auth] url event", url.replace(/session_id=[^&#]+/, "session_id=***"));
       captured.current = url;
       const sid = extractSessionId(url);
       if (sid) exchange(sid);
@@ -85,19 +102,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         sid = extractSessionId(await Linking.getInitialURL());
       }
-      if (sid) {
-        await exchange(sid);
+      const lastSid = await storage.getItem(LAST_SID_KEY, null);
+      const stored = await storage.secureGet(TOKEN_KEY, null);
+      const hasStored = typeof stored === "string" && !!stored;
+      // A launch link keeps its session_id; never resend one already used.
+      if (sid && sid !== lastSid && (await exchange(sid, hasStored))) {
         setLoading(false);
         return;
       }
-      const stored = await storage.secureGet(TOKEN_KEY, null);
-      if (typeof stored === "string" && stored) {
-        setAuthToken(stored);
+      if (sid && Platform.OS === "web") {
+        window.history.replaceState(window.history.state, "", window.location.pathname);
+      }
+      if (hasStored) {
+        setAuthToken(stored as string);
         try {
           const me = await api<User>("/auth/me");
+          await storage.setItem(USER_KEY, JSON.stringify(me));
           setUser(me);
-        } catch {
-          await clearSession();
+        } catch (e) {
+          if (e instanceof AuthError) {
+            await clearSession();
+          } else {
+            // Offline or server hiccup: keep the saved session.
+            const cached = await storage.getItem(USER_KEY, null);
+            if (typeof cached === "string") setUser(JSON.parse(cached));
+          }
         }
       }
       setLoading(false);
@@ -115,13 +144,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     captured.current = null;
+    console.log("[auth] redirect", redirectUrl);
     try {
       const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
-      const url =
-        (result.type === "success" ? result.url : null) || captured.current || (await Linking.getInitialURL());
+      console.log("[auth] result", result.type);
+      let url = (result.type === "success" ? result.url : null) || captured.current;
+      // Android Custom Tabs often report "dismiss" before the deep link event arrives.
+      for (let i = 0; !url && i < 10; i++) {
+        await new Promise((r) => setTimeout(r, 300));
+        url = captured.current;
+      }
+      if (!url) url = captured.current;
       const sid = extractSessionId(url);
+      console.log("[auth] session id found", !!sid);
       if (sid) await exchange(sid);
-    } catch {
+    } catch (e) {
+      console.log("[auth] login error", String(e));
       setError("Erreur de connexion. Veuillez réessayer.");
     }
   }, [exchange]);

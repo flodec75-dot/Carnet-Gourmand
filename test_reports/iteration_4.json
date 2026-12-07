@@ -1,0 +1,31 @@
+{
+  "summary": "Iteration 4 retested the iteration 3 HIGH startup-query race and the backend non-dict body bug. Backend: 31/31 pass (25 regression tests in test_recipe_app.py, plus 6 in-process tests in test_auth_session_errors.py run with -n0). test_upstream_list_payload now gets 401 because of the isinstance check at server.py:161. Frontend, on the Expo web preview at 390x844. (1) Stored token plus a stale /#session_id, on 4 fresh loads with different ids: POST /auth/session returns 401 silently, then GET /auth/me returns 200, then GET /api/recipes runs. 2 recipe cards show and library-error never appears. URL ends at '/'. PASS (fixed by the invalidateQueries-on-user effect in auth.tsx:42-44). (2) Reload with the same, already-used sid: no /auth/session call and the library loads. A plain reload, done twice: /auth/me then /recipes, and the library loads. PASS. (3) Mocked successful exchange: 'signed in', the library shows 2 cards and the URL is '/'. Reloading afterwards does no new exchange. The same holds with a token already stored. PASS. (4) Logged-out load: 0 /api calls and the login screen shows. PASS. (5) Regression: recipe detail opens, servings go from 15 to 16, cook mode goes from Étape 1 sur 7 to 2 sur 7, close and back return to the library, and the profile shows the name, email and 2 recipes. Logout with a temporary session calls POST /auth/logout, lands on /login and clears auth_token. That token then gets 401 from /auth/me, while test_session_token_123 still gets 200. PASS. Real Google OAuth on an Android phone (Expo Go) cannot be tested here and needs a manual check.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "current_user", "issue": "Still reads the cookie before the Bearer header. Low impact, carried over from iteration 2."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_recipe_app.py", "/app/backend/tests/test_auth_session_errors.py", "/app/test_reports/pytest/pytest_results_iter4.xml"],
+  "action_items": [
+    "Manual: verify real Google sign-in on an Android phone in Expo Go. The deep link return and the exchange cannot be tested in web automation.",
+    "Minor (optional): with a stored token, the first GET /recipes can fire twice on startup (the initial fetch, then the invalidation refetch). It is harmless."
+  ],
+  "critical_code_review_comments": [
+    "auth.tsx:42-44: useEffect([user]) calls queryClient.invalidateQueries(), which refetches active queries, including ones stuck in the error state. This fixes the race where screens mount under the app-loading overlay before setAuthToken. Verified.",
+    "server.py:161: `not isinstance(data, dict)` now guards data.get(). A list or string body gets 401. Verified in-process.",
+    "On a full load of /profile, the profile screen mounts under the app-loading overlay with user=null, so the email is briefly empty. It fills once auth resolves, and the overlay hides it from the user. Not a bug."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (31/31)", "frontend": "100% (all requested retests and the regression pass)"},
+  "seed_data_creation": "Temporary session test_session_ui_logout_t1 was seeded with seed_ui_session.py and deleted by the UI logout (/auth/me now returns 401 for it). test_session_token_123 is still valid. user_test01 still has 2 recipes. No recipes were created or changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The frontend env key is EXPO_PUBLIC_BACKEND_URL, not EXPO_BACKEND_URL. Between scenarios, go to about:blank before page.goto(URL#session_id=...): a hash-only change to the same URL does not reload the page. Expo was restarted externally once during the run (ERR_CONNECTION_REFUSED). Wait about 45 s if that happens. test_auth_session_errors.py must run with -n0."
+}

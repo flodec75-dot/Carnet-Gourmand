@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration 3 retested the iteration 2 auth bugs on the backend and on the Expo web preview (390x844). Real Google OAuth on an Android phone still cannot be tested here. Backend: 25/25 regression tests pass. The new in-process tests for POST /api/auth/session pass 5 of 6: an upstream timeout gives 502, bad JSON gives 502, a missing email or session_token gives 401, an upstream 404 gives 401. A non-dict JSON body (a list) still gives a 500 (AttributeError). Frontend: (1) A stored token with a stale /#session_id=stale123 keeps the user signed in with no login-error. The exchange runs silently (401), then /auth/me returns 200. On reload the same session_id (equal to auth_last_session_id) is not sent again; 0 calls to /auth/session. NEW BUG: in this path the library shows 'Impossible de charger vos recettes' (library-error) and never calls GET /api/recipes until the user taps Réessayer. (2) A mocked successful exchange gives URL '/' with no session_id, the library with recipes, and on reload the URL is still '/' with no new exchange: PASS. (3) Aborting /auth/me (offline) or a 500 from it keeps the token and shows the library from the cached auth_user: PASS. A real 401 clears auth_token and auth_user and shows the login screen: PASS. Fake /#session_id=fake123 with no token shows login-screen with the error 'Erreur de connexion. Veuillez réessayer.': PASS. A logged-out load makes 0 /api calls: PASS. Regression passes: library (2 cards), recipe detail, servings 15 to 16, cook mode Étape 1 sur 7 then 2 sur 7, close, back, profile, logout (temporary session) calls POST /auth/logout and shows /login. Code: login() no longer uses getInitialURL; it uses result.url or the captured url event and polls 10 x 300 ms. No deprecated Expo packages and no api.emergent.sh in the frontend.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/session", "issue": "If Emergent returns 200 with JSON that is not a dict (a list or a string), data.get() raises AttributeError and the endpoint returns 500. Fix: `if not isinstance(data, dict) or ...` -> 401. Reproduced by test_upstream_list_payload."},
+      {"endpoint": "current_user", "issue": "Still reads the cookie before the Bearer header (unchanged from iteration 2). Low impact."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Library on startup (app/_layout.tsx Gate + (tabs)/index.tsx useQuery)", "issue": "The Stack, with (tabs)/index, mounts under the app-loading overlay before auth init calls setAuthToken. The recipes query runs with no token. api() throws AuthError('Non connecté') without a network call, and the query does not retry AuthError, so it stays in the error state. When the user is set afterwards, nothing refetches it. Reproduced every time with a stored token plus a stale #session_id: the silent exchange delays setAuthToken, and library-error shows until the user taps Réessayer. The same race can happen on a phone whenever fonts load before getInitialURL and SecureStore finish, so the user may open the app and see 'Impossible de charger vos recettes'.", "testID": "library-error", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_recipe_app.py", "/app/backend/tests/test_auth_session_errors.py", "/app/test_reports/pytest/pytest_results_iter3.xml"],
+  "action_items": [
+    "HIGH: In app/_layout.tsx Gate, do not render the <Stack> while auth `loading` is true; show only the loader. Alternatively, call queryClient.resetQueries() or invalidateQueries() after setAuthToken/setUser in the stored-token path of auth.tsx, or add `enabled: !!user` to the queries. Then verify: a stored token plus /#session_id=stale shows the recipe cards, not library-error.",
+    "Minor: in server.py auth_session, add an isinstance(data, dict) check before data.get() so a 200 response with a non-object body gives 401 instead of 500.",
+    "Minor (web, cosmetic): when the session_id is skipped or fails (auth.tsx:108-110), window.history.replaceState is overwritten by expo-router, so '#session_id=stale' stays in the URL. It is not sent again because of LAST_SID_KEY. Use router.replace(location.pathname) as the success path does.",
+    "Minor: with a stored token, no cached auth_user and /auth/me offline, the login screen shows but the token is kept, so the next launch recovers. Consider an offline or retry state instead of the login screen."
+  ],
+  "critical_code_review_comments": [
+    "auth.tsx init: a failed exchange now falls through to the stored token. LAST_SID_KEY is persisted before the request, so a used id is never sent again after a reload or a native JS reload. Correct.",
+    "clearSession only on AuthError; other errors fall back to the cached auth_user. Correct (verified with an abort and with a 500).",
+    "login(): no getInitialURL fallback. Uses result.url, else captured.current, polled 10 x 300 ms. Line 152 `if (!url) url = captured.current;` is redundant. The url listener also calls exchange directly and sentSessionIds dedups. Correct.",
+    "sentSessionIds is no longer cleared on failure. That is fine, because a session_id is single-use.",
+    "Backend: httpx errors and bad JSON give 502, missing fields give 401 (verified in-process with a mocked httpx)."
+  ],
+  "updated_files": ["/app/backend/tests/test_auth_session_errors.py (new; run with -n0)"],
+  "success_rate": {"backend": "97% (30/31; the list-payload 500 fails)", "frontend": "~90% (all requested retests pass; 1 new library-loading race found)"},
+  "seed_data_creation": "Temporary session test_session_ui_logout_t1 was seeded with seed_ui_session.py and deleted by the UI logout (/auth/me now returns 401 for it). test_session_token_123 is still valid (200). user_test01 still has 2 recipes. No recipes were created.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "To test with an empty localStorage, use browser.new_context(). auth_user in localStorage must be double JSON-encoded (the storage shim JSON-stringifies a string), so let the app write it on a first authenticated load, then reload with page.route('**/api/auth/me', abort). test_auth_session_errors.py imports server.py in-process and must run with `-n0` (pytest.ini enables xdist). Mock a successful exchange with page.route('**/api/auth/session').",
+  "rca_of_issue": "library-error on startup: Gate renders the Stack during auth loading, so (tabs)/index mounts and runs useQuery(['recipes']) before setAuthToken(stored). api() throws AuthError('Non connecté'), query-client's retry skips AuthError, and nothing invalidates the query once auth resolves. The successful-exchange path works only because it calls queryClient.clear() and router.replace('/'). Fix: hold the Stack until !loading, or invalidate the queries after the stored-token restore."
+}
