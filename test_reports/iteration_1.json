@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 1 (backend and frontend). Backend: 22/22 pytest checks pass. They cover auth (me with Bearer token or cookie, 401 for no, bad or expired token, fake session exchange, logout invalidating the session), AI imports (text, a marmiton URL with image_url, an image upload via multipart 'image', a non-recipe 422, a short-text 422, an invalid-URL 422 with a French message, an invalid image 400), recipe CRUD and filters (q, category, favorite=true, PATCH favorite and category, bad category 400, DELETE then 404) and isolation (another user's recipe gives 404 on GET, PATCH and DELETE). Frontend (Expo web, 390x844): login screen; library with injected token (cards, search, search clear, chips Tous/Favoris/categories); import modes Lien/Texte/Photo; text, URL (marmiton) and photo (file chooser) imports each open the recipe detail; URL error banner; servings +/- scaling with a minimum of 1; favorite toggle and category change (checked against the backend and the Favoris/Plat filters); cook mode (Étape 1 sur 5, next, prev, ingredients sheet open/close, Terminé returns to detail); delete (cancel, then confirm) removes the recipe; profile counts; logout leads to the login screen, the token is removed and the session gets 401. All core flows work. Problems found: (1) a red uncaught error from expo-keep-awake on web when leaving and quickly re-entering cook mode; (2) router.back() does nothing when the screen has no history (deep link), on the back button, after delete and in cook mode; (3) PATCH and DELETE mutations have no error handling; (4) SSRF in /api/import/url; plus several minor UI issues. Deprecated API detected: expo-router/unstable-native-tabs (console warning says to use expo-router/native-tabs).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/import/url", "issue": "SSRF: the server fetches any URL, including internal ones (verified: http://localhost:8001/api/categories was fetched; 169.254.169.254 would be too). Block private, loopback and link-local hosts after DNS resolution and limit the response size."},
+      {"endpoint": "POST /api/import/url", "issue": "The HTTP status of the fetched page is never checked (r.status_code). 404 and 403 pages are sent to the LLM. There is no maximum size for the downloaded body."},
+      {"endpoint": "POST /api/import/image", "issue": "No upload size limit. The full file is read into memory before Pillow processes it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Cook mode (expo-keep-awake on web)", "issue": "Leaving cook mode with Terminé and reopening it right away throws 'Uncaught Error: The wake lock with tag _r_5_ has not activated yet' from ExpoKeepAwake.web.js deactivate, shown as a red error overlay. Reference: /app/frontend/app/cook/[id].tsx:15 (useKeepAwake()). Fix: only call it on native (Platform.OS !== 'web'), or use activateKeepAwakeAsync().catch(() => {}) with a safe deactivate.", "testID": "cook-mode-screen", "priority": "HIGH"},
+      {"component": "Recipe detail back, delete and cook close/Terminé", "issue": "Every exit uses router.back(). When a screen is opened by deep link or page reload (no history), the back button does nothing (verified on /recipe/{id}). After a delete the user would stay on the deleted recipe. Use router.canGoBack() ? router.back() : router.replace('/') (or replace to the recipe from cook mode). Reference: /app/frontend/app/recipe/[id].tsx:46,81 and /app/frontend/app/cook/[id].tsx:41,77", "testID": "recipe-back-button", "priority": "MEDIUM"},
+      {"component": "Recipe detail mutations", "issue": "The update (favorite/category) and remove useMutation calls have no onError. If the API fails, nothing is shown to the user: the delete spinner just stops and the favorite does not change. Reference: /app/frontend/app/recipe/[id].tsx:33-48", "testID": "recipe-favorite-button", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Library", "issues": ["Filter chips are 36px tall, below the 44px minimum touch target (filter-chip-*).", "In the 2-column grid, a single card on the last row is 171px wide while the others are 163px.", "A search or filter with no results shows the first-run empty state ('Aucune recette ici. Importez votre première recette'). It should say that nothing matches the search.", "The web focus outline is drawn around the search TextInput, inside the rounded container."]},
+      {"screen": "Recipe detail", "issues": ["Category chips are 36px tall (<44).", "Servings +/- buttons are 40x40 (they have hitSlop 6, which is acceptable).", "Recipes imported from text or photo all use the same baguette/bread placeholder image, even for a cake or an omelette. For photo imports, consider using the uploaded photo as the image.", "Scaled quantities mix fractions and decimals ('1,17 pot', '3½ pot', '0,58 pot'). Consider rounding to the nearest fraction (⅙, ⅛) or to 1 decimal place."]}
+    ],
+    "react_native_issues": [
+      {"component": "expo-router/unstable-native-tabs", "issue": "Deprecated import. The console warns: '`expo-router/unstable-native-tabs` is deprecated. Use `expo-router/native-tabs` instead.' Reference: /app/frontend/app/(tabs)/_layout.tsx:2"}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_recipe_app.py", "/app/backend/tests/seed_ui_session.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix the expo-keep-awake crash on web in cook mode (/app/frontend/app/cook/[id].tsx:15): guard it with Platform.OS !== 'web' or use the async activate/deactivate calls with catch.",
+    "Replace bare router.back() with a canGoBack() fallback to router.replace in recipe/[id].tsx (back button, after delete) and cook/[id].tsx (close, Terminé).",
+    "Add onError handling (error message or toast) to the update and remove mutations in recipe/[id].tsx.",
+    "Change the import in (tabs)/_layout.tsx from 'expo-router/unstable-native-tabs' to 'expo-router/native-tabs'.",
+    "Add SSRF protection, a response status check and a size limit to /api/import/url, and an upload size limit to /api/import/image.",
+    "Minor UI: make chips at least 44px tall, add a separate empty state for search/filter with no results, fix the width of a single card on the last grid row, choose a more relevant placeholder image (or use the uploaded photo), and improve quantity rounding."
+  ],
+  "critical_code_review_comments": [
+    "server.py: the ai_extract condition `not data.get('is_recipe', True) or not data.get('ingredients') and not data.get('steps')` is correct because of operator precedence, but add parentheses so it reads clearly.",
+    "server.py: the auth_session cookie is set but the frontend uses only the Bearer token, which is fine. The users email index is partial and unique, and the indexes exist (users.user_id, user_sessions.session_token/user_id/expires_ttl, recipes.recipe_id/user_created).",
+    "No api.emergent.sh calls in the frontend. On web the token is stored through the storage wrapper (AsyncStorage web shim, localStorage); on native it goes to secure storage. A 401 clears the session and shows the login screen.",
+    "Import screen uses KeyboardAwareScrollView with keyboardShouldPersistTaps, which is good."
+  ],
+  "updated_files": ["/app/backend/tests/test_recipe_app.py", "/app/backend/tests/seed_ui_session.py"],
+  "success_rate": {"backend": "100% (22/22)", "frontend": "~90% (all requested flows work; keep-awake web crash and the deep-link back no-op are bugs)"},
+  "seed_data_creation": "Temporary TEST_ user and sessions (deleted after the run), plus a disposable session test_session_ui_logout_t1 for user_test01, used for the UI logout test so the seeded token survives (removed). All recipes created by the tests were deleted by id. The 2 seeded recipes for user_test01 are unchanged.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The base URL key is EXPO_PUBLIC_BACKEND_URL in frontend/.env (not EXPO_BACKEND_URL). Run pytest with '-p no:xdist -o addopts=\"\"' so AI calls run one at a time; pytest.ini enables xdist. The AI calls finished in about 1-5s. Never test logout with test_session_token_123, because it deletes the seeded session; use tests/seed_ui_session.py. Inject the token on web with page.add_init_script(\"localStorage.setItem('auth_token', JSON.stringify(TOKEN))\"). Setting it with evaluate and then reload was flaky twice. The cook ingredients sheet uses a slide Modal, so wait about 1.5s before clicking cook-ingredients-close.",
+  "rca_of_issue": "Keep-awake: useKeepAwake on web calls the async wakeLock request. When the component unmounts before the request resolves, deactivate throws ERR_KEEP_AWAKE ('has not activated yet'). Reproduction: cook mode, Terminé, then tap recipe-cook-button again within about 1s. Back no-op: router.back() with an empty stack does nothing on web or after a deep link."
+}

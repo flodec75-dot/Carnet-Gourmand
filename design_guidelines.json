@@ -1,0 +1,168 @@
+{
+  "app_name": "Carnet Gourmand",
+  "personality": "3 Editorial Mobile",
+  "personality_one_liner": "A premium, magazine-like digital cookbook that elevates the joy of cooking through stunning typography, warm earthy tones, and distraction-free utility.",
+  "color": {
+    "surface": "#FAFAF8",
+    "onSurface": "#1C1B1A",
+    "surfaceSecondary": "#FFFFFF",
+    "onSurfaceSecondary": "#1C1B1A",
+    "surfaceTertiary": "#F0EFEA",
+    "onSurfaceTertiary": "#1C1B1A",
+    "surfaceInverse": "#1C1B1A",
+    "onSurfaceInverse": "#FAFAF8",
+    "brand": "#D46B53",
+    "onBrand": "#FFFFFF",
+    "brandPrimary": "#D46B53",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#E28C78",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#F4E4E1",
+    "onBrandTertiary": "#D46B53",
+    "success": "#4A775C",
+    "onSuccess": "#FFFFFF",
+    "warning": "#D99A45",
+    "onWarning": "#FFFFFF",
+    "error": "#B04F4F",
+    "onError": "#FFFFFF",
+    "info": "#736F68",
+    "onInfo": "#FFFFFF",
+    "border": "#E8E7E3",
+    "borderStrong": "#D0CFCA",
+    "divider": "#E8E7E3",
+    "muted": "#858482"
+  },
+  "typography": {
+    "displayFontFamily": "Cormorant Garamond",
+    "textFontFamily": "DM Sans",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Magazine-like spacing rhythms with generous vertical breathing room. Avoid dense card-heavy layouts.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 0,
+    "md": 4,
+    "lg": 8,
+    "pill": 999
+  },
+  "shadow_tier": 0,
+  "navigation": "bottom_tabs",
+  "icon_set": "Feather",
+  "glassmorphism": {
+    "enabled": false,
+    "do's": ["Skip glass to maintain the matte, paper-like editorial aesthetic."],
+    "dont's": ["Do not use blur or glass effects on headers or tab bars."]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Login",
+      "purpose": "Welcomes the user with an appetizing, high-quality culinary image and provides a simple Google login.",
+      "states": {
+        "loading": "A clean, centered spinner over the background image.",
+        "empty": "N/A",
+        "error": "Standard error toast or message: 'Erreur de connexion. Veuillez réessayer.'"
+      },
+      "layout": "Full-bleed hero image spanning the entire screen. A vertical gradient scrim (transparent to surfaceInverse) covers the bottom 40%. The app title 'Carnet Gourmand' in oversized display serif is centered in the upper-mid screen. A single, wide 'Continuer avec Google' button sits sticky at the bottom."
+    },
+    {
+      "name": "Recipe Library",
+      "purpose": "Acts as the user's personal cookbook, allowing them to search, filter by category, and browse imported recipes.",
+      "states": {
+        "loading": "Skeleton loaders mimicking recipe cards (image + serif title + muted subtitle).",
+        "empty": "An elegant open book illustration with the text 'Votre carnet est vide. Importez votre première recette.' and a primary CTA 'Importer une recette'.",
+        "error": "Error message with a 'Réessayer' button."
+      },
+      "layout": "Top section contains a large editorial header 'Mes Recettes' and a subtle search bar. Below the search bar, a horizontal scrolling list of pill-shaped category chips (e.g., 'Tous', 'Entrées', 'Plats', 'Desserts'). The main content is a single-column or 2-column masonry grid of recipe cards. Cards have no borders or shadows; just a large image and a beautiful serif title below it."
+    },
+    {
+      "name": "Import Recipe",
+      "purpose": "Allows users to add new recipes by pasting a link, pasting raw text, or taking a photo.",
+      "states": {
+        "loading": "A spinner with text 'Extraction de la recette en cours...'",
+        "empty": "N/A",
+        "error": "Text 'Impossible d'importer la recette. Vérifiez le lien ou le texte.' with a 'Réessayer' button."
+      },
+      "layout": "A segmented control at the top to toggle between 'Lien', 'Texte', and 'Photo'. Below it, a large, focused input area. For 'Lien', a text input field for the URL and a preview card below it once a valid link is pasted. For 'Texte', a large multiline text area. A sticky 'Importer' button rests at the bottom of the screen."
+    },
+    {
+      "name": "Recipe Detail",
+      "purpose": "Presents the recipe clearly, allowing the user to adjust servings and read instructions, serving as the gateway to Cook Mode.",
+      "states": {
+        "loading": "Skeleton loader for hero image and text blocks.",
+        "empty": "N/A",
+        "error": "Error fetching recipe details with a retry button."
+      },
+      "layout": "Hero image at the top with a vertical gradient scrim at the bottom edge. A large serif recipe title overlays the bottom of the image. Below the image, a tabbed interface or distinct sections for 'Ingrédients' and 'Préparation'. The ingredients section features a serving size adjuster (+ / -) that dynamically scales quantities. Ingredients are listed clearly with generous line height. A sticky CTA 'Cuisiner' at the bottom right or bottom full-width."
+    },
+    {
+      "name": "Cook Mode",
+      "purpose": "A distraction-free, step-by-step immersive mode used actively while cooking.",
+      "states": {
+        "loading": "Spinner loading the step.",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "Full screen modal layout. A large step indicator at the top (e.g., 'Étape 2 sur 5'). If a video/image exists for the step, it occupies the top half. The bottom half contains the instruction text in a very large, readable sans-serif font (e.g., 24pt). A secondary button to temporarily view ingredients. Large 'Précédent' and 'Suivant' buttons anchored at the bottom. Keep the device awake."
+    },
+    {
+      "name": "Profile",
+      "purpose": "Manages user settings and session.",
+      "states": {
+        "loading": "Spinner.",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "A simple list view with the user's avatar and name at the top. Settings rows for preferences, dark mode toggle, and a 'Se déconnecter' (Log out) button at the bottom."
+    }
+  ],
+  "images": {
+    "login_hero": {
+      "url": "https://images.unsplash.com/photo-1663530761401-15eefb544889?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDN8MHwxfHNlYXJjaHwxfHxiZWF1dGlmdWwlMjBnb3VybWV0JTIwZm9vZCUyMHBsYXRpbmclMjBwaG90b2dyYXBoeXxlbnwwfHx8fDE3OTY2MzA5MTB8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "chef pouring sauce over plated steak in a dark elegant setting"
+    },
+    "empty_library": {
+      "url": "https://images.unsplash.com/photo-1495546968767-f0573cca821e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNTl8MHwxfHNlYXJjaHwxfHxvcGVuJTIwcmVjaXBlJTIwYm9vayUyMHRvcCUyMGRvd24lMjBwaG90b2dyYXBoeXxlbnwwfHx8fDE3OTY2MzA5MjB8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "person looking at an open recipe book top down"
+    },
+    "recipe_placeholder": {
+      "url": "https://images.unsplash.com/photo-1559811814-e2c57b5e69df?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxNzV8MHwxfHNlYXJjaHwxfHxydXN0aWMlMjBicmVhZCUyMHNsaWNlJTIwb3ZlcmhlYWR8ZW58MHx8fHwxNzk2NjMwOTEwfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "sliced rustic baked bread beside stainless steel bread knife"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Follow the Editorial Mobile personality strictly: use Cormorant Garamond for display headers and DM Sans for clean body text. The aesthetic should feel like a premium cooking magazine, not a typical SaaS app.",
+    "Use generous padding and whitespace. Avoid heavy drop shadows or harsh borders. Let the food photography and typography be the heroes.",
+    "For the 'Cook Mode', ensure the UI uses large typography for instructions (very easy to read from a distance), clear step progress (e.g., 'Étape 2 sur 5'), and implement the 'keep-awake' feature so the screen doesn't turn off while the user is cooking.",
+    "The Recipe Detail screen MUST feature a sticky 'Cuisiner' CTA pinned at the bottom. Also include a simple +/- stepper for portions that scales the ingredient quantities.",
+    "The Import Recipe screen should prominently feature a segmented control or tabs to switch between 'Lien' (URL), 'Texte', and 'Photo'. Ensure the text input area for 'Texte' is a large multiline field.",
+    "For any hero image with text on top (like the Login screen or Recipe Detail header), implement a mandatory top-to-bottom vertical linear gradient scrim (transparent to surfaceInverse) to ensure text contrast.",
+    "UI language must be French as requested in the problem statement ('Importer', 'Mes Recettes', 'Ingrédients', 'Préparation', 'Cuisiner', etc.).",
+    "Never use indigo, blue, or purple colors. The color palette focuses on 'Paper White' surfaces with 'Terracotta' accents for a warm, appetizing, and earthy feel."
+  ]
+}

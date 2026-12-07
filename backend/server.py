@@ -1,108 +1,461 @@
 import asyncio
-from contextlib import suppress
-from fastapi import FastAPI, APIRouter, Query
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo import ASCENDING, DESCENDING, IndexModel
-import os
+import base64
+import io
+import ipaddress
+import json
+from urllib.parse import urlparse
 import logging
-from pathlib import Path
-from pydantic import BaseModel, Field
-from typing import List
+import os
+import re
 import uuid
-from datetime import datetime, timezone
+from contextlib import suppress
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import List, Optional
 
+import httpx
+from bs4 import BeautifulSoup
+from dotenv import load_dotenv
+from fastapi import APIRouter, FastAPI, File, HTTPException, Request, Response, UploadFile
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, Field
+from pymongo import ASCENDING, DESCENDING, IndexModel
+from starlette.middleware.cors import CORSMiddleware
+
+from emergentintegrations.llm.chat import ImageContent, LlmChat, UserMessage
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# One entry per collection: every field a route filters, sorts or dedupes on. Add the index in the same edit as the query.
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
+
 INDEXES: dict[str, list[IndexModel]] = {
-    "status_checks": [
-        IndexModel([("id", ASCENDING)], name="id", unique=True),
-        IndexModel([("timestamp", DESCENDING)], name="timestamp_desc"),
+    "users": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
+    "user_sessions": [
+        IndexModel([("session_token", ASCENDING)], name="session_token", unique=True),
+        IndexModel([("user_id", ASCENDING)], name="user_id"),
+        IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0),
+    ],
+    "recipes": [
+        IndexModel([("recipe_id", ASCENDING)], name="recipe_id", unique=True),
+        IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created"),
     ],
 }
 
 
 async def ensure_indexes() -> None:
+    try:
+        info = await db.users.index_information()
+        if "email_1" in info and "partialFilterExpression" not in info["email_1"]:
+            await db.users.drop_index("email_1")
+        await db.users.create_index("email", unique=True, partialFilterExpression={"email": {"$type": "string"}})
+    except Exception as exc:
+        logger.error("email index: %s", exc)
     for collection, models in INDEXES.items():
-        for model in models:  # one at a time so a bad spec skips only itself
+        for model in models:
             try:
                 await db[collection].create_indexes([model])
-            except Exception as exc:  # never block boot on an index; the log line names what to fix
-                logging.getLogger(__name__).error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
+            except Exception as exc:
+                logger.error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
 
-# Create the main app without a prefix
+
 app = FastAPI()
 
-# Probe endpoint for the deployer and pod health checks: root-level (not /api), no DB call.
+
 @app.get("/health", include_in_schema=False)
 @app.head("/health", include_in_schema=False)
 async def health():
     return {"status": "ok"}
 
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+
+api = APIRouter(prefix="/api")
+
+CATEGORIES = ["Apéritif", "Entrée", "Plat", "Dessert", "Boisson", "Petit-déjeuner", "Autre"]
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# ---------------------------------------------------------------- Models
+class Ingredient(BaseModel):
+    quantity: Optional[float] = None
+    unit: str = ""
+    name: str
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class Recipe(BaseModel):
+    recipe_id: str
+    user_id: str
+    title: str
+    description: str = ""
+    image_url: Optional[str] = None
+    source_url: Optional[str] = None
+    source_type: str = "text"  # url | text | photo
+    servings: int = 4
+    prep_time: Optional[int] = None
+    cook_time: Optional[int] = None
+    category: str = "Autre"
+    ingredients: List[Ingredient] = []
+    steps: List[str] = []
+    favorite: bool = False
+    created_at: str
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
-    status_checks = await db.status_checks.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit).to_list(limit)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+class RecipeUpdate(BaseModel):
+    title: Optional[str] = None
+    category: Optional[str] = None
+    favorite: Optional[bool] = None
 
-# Include the router in the main app
-app.include_router(api_router)
+
+class SessionIn(BaseModel):
+    session_id: str
+
+
+class UrlIn(BaseModel):
+    url: str
+
+
+class TextIn(BaseModel):
+    text: str
+
+
+# ---------------------------------------------------------------- Auth
+async def current_user(request: Request) -> dict:
+    token = request.cookies.get("session_token")
+    if not token:
+        auth = request.headers.get("Authorization", "")
+        if auth.startswith("Bearer "):
+            token = auth[7:]
+    if not token:
+        raise HTTPException(401, "Non authentifié")
+    sess = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+    if not sess:
+        raise HTTPException(401, "Session invalide")
+    expires_at = sess["expires_at"]
+    if isinstance(expires_at, str):
+        expires_at = datetime.fromisoformat(expires_at)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < datetime.now(timezone.utc):
+        raise HTTPException(401, "Session expirée")
+    user = await db.users.find_one({"user_id": sess["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(401, "Utilisateur introuvable")
+    return user
+
+
+@api.post("/auth/session")
+async def auth_session(body: SessionIn, response: Response):
+    async with httpx.AsyncClient(timeout=20) as hc:
+        r = await hc.get(
+            "https://api.emergent.sh/auth/v1/env/oauth/session-data",
+            headers={"X-Session-ID": body.session_id},
+        )
+    if r.status_code != 200:
+        raise HTTPException(401, "Session Google invalide")
+    data = r.json()
+    email = data["email"]
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    if existing:
+        user_id = existing["user_id"]
+        await db.users.update_one({"user_id": user_id}, {"$set": {"name": data.get("name"), "picture": data.get("picture")}})
+    else:
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        await db.users.insert_one({
+            "user_id": user_id, "email": email, "name": data.get("name"), "picture": data.get("picture"),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+    token = data["session_token"]
+    now = datetime.now(timezone.utc)
+    await db.user_sessions.update_one(
+        {"session_token": token},
+        {"$set": {"session_token": token, "user_id": user_id, "expires_at": now + timedelta(days=7), "created_at": now}},
+        upsert=True,
+    )
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    response.set_cookie("session_token", token, httponly=True, secure=True, samesite="none", path="/", max_age=7 * 24 * 3600)
+    return {"session_token": token, "user": user}
+
+
+@api.get("/auth/me")
+async def auth_me(request: Request):
+    return await current_user(request)
+
+
+@api.post("/auth/logout")
+async def auth_logout(request: Request, response: Response):
+    token = request.cookies.get("session_token")
+    auth = request.headers.get("Authorization", "")
+    if not token and auth.startswith("Bearer "):
+        token = auth[7:]
+    if token:
+        await db.user_sessions.delete_one({"session_token": token})
+    response.delete_cookie("session_token", path="/")
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- AI extraction
+SYSTEM_PROMPT = f"""Tu es un assistant culinaire. On te donne le contenu brut d'une page web, d'une publication Facebook/Instagram ou d'une photo.
+Extrais LA recette et renvoie UNIQUEMENT un objet JSON valide (sans texte autour, sans markdown) avec exactement ces clés :
+{{"is_recipe": bool, "title": str, "description": str (1 phrase courte), "servings": int, "prep_time": int|null (minutes), "cook_time": int|null (minutes),
+"category": une valeur parmi {CATEGORIES}, "ingredients": [{{"quantity": number|null, "unit": str, "name": str}}], "steps": [str]}}
+Règles : tout en français (traduis si besoin). Quantités en nombre décimal (1/2 -> 0.5). unit courte (g, kg, ml, cl, l, c. à soupe, c. à café, pincée, ou "" si à l'unité).
+Chaque étape est une phrase claire et autonome. Si aucune recette n'est présente, renvoie {{"is_recipe": false}}. Si le nombre de portions est inconnu, mets 4."""
+
+
+def parse_json(text: str) -> dict:
+    start, end = text.find("{"), text.rfind("}")
+    if start == -1 or end == -1:
+        raise ValueError("no json")
+    return json.loads(text[start:end + 1])
+
+
+async def ai_extract(user_text: str, image_b64: Optional[str] = None) -> dict:
+    chat = LlmChat(
+        api_key=os.environ["EMERGENT_LLM_KEY"],
+        session_id=f"extract_{uuid.uuid4().hex}",
+        system_message=SYSTEM_PROMPT,
+    ).with_model("openai", "gpt-5.4")
+    msg = UserMessage(text=user_text, file_contents=[ImageContent(image_base64=image_b64)] if image_b64 else None) \
+        if image_b64 else UserMessage(text=user_text)
+    try:
+        reply = await chat.send_message(msg)
+        data = parse_json(reply)
+    except Exception as exc:
+        logger.error("ai_extract failed: %s", exc)
+        raise HTTPException(502, "L'extraction de la recette a échoué. Réessayez.")
+    if not data.get("is_recipe", True) or not data.get("ingredients") and not data.get("steps"):
+        raise HTTPException(422, "Aucune recette trouvée dans ce contenu.")
+    return data
+
+
+async def save_recipe(user: dict, data: dict, source_type: str, source_url=None, image_url=None) -> dict:
+    ingredients = []
+    for ing in data.get("ingredients") or []:
+        if not isinstance(ing, dict) or not ing.get("name"):
+            continue
+        q = ing.get("quantity")
+        try:
+            q = float(q) if q not in (None, "") else None
+        except (TypeError, ValueError):
+            q = None
+        ingredients.append(Ingredient(quantity=q, unit=str(ing.get("unit") or ""), name=str(ing["name"])))
+    category = data.get("category") if data.get("category") in CATEGORIES else "Autre"
+
+    def to_int(v):
+        try:
+            return int(v) if v not in (None, "") else None
+        except (TypeError, ValueError):
+            return None
+
+    recipe = Recipe(
+        recipe_id=f"rec_{uuid.uuid4().hex[:12]}",
+        user_id=user["user_id"],
+        title=str(data.get("title") or "Recette sans titre"),
+        description=str(data.get("description") or ""),
+        image_url=image_url,
+        source_url=source_url,
+        source_type=source_type,
+        servings=to_int(data.get("servings")) or 4,
+        prep_time=to_int(data.get("prep_time")),
+        cook_time=to_int(data.get("cook_time")),
+        category=category,
+        ingredients=ingredients,
+        steps=[str(s) for s in (data.get("steps") or []) if s],
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+    await db.recipes.insert_one(recipe.model_dump())
+    return recipe.model_dump()
+
+
+def find_jsonld_recipe(soup: BeautifulSoup):
+    for tag in soup.find_all("script", type="application/ld+json"):
+        try:
+            data = json.loads(tag.string or "")
+        except Exception:
+            continue
+        stack = [data]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, list):
+                stack.extend(node)
+            elif isinstance(node, dict):
+                t = node.get("@type")
+                if t == "Recipe" or (isinstance(t, list) and "Recipe" in t):
+                    return node
+                stack.extend(node.get("@graph", []) if isinstance(node.get("@graph"), list) else [])
+    return None
+
+
+def jsonld_image(rec: dict) -> Optional[str]:
+    img = rec.get("image")
+    if isinstance(img, list) and img:
+        img = img[0]
+    if isinstance(img, dict):
+        img = img.get("url")
+    return img if isinstance(img, str) else None
+
+
+UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 "
+      "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1")
+
+
+# ---------------------------------------------------------------- Import routes
+@api.post("/import/url")
+async def import_url(body: UrlIn, request: Request):
+    user = await current_user(request)
+    url = body.url.strip()
+    if not re.match(r"^https?://", url):
+        url = "https://" + url
+    host = (urlparse(url).hostname or "").lower()
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(host, None)
+        if not host or any(not ipaddress.ip_address(i[4][0]).is_global for i in infos):
+            raise ValueError("private address")
+    except Exception:
+        raise HTTPException(422, "Impossible d'ouvrir ce lien. Vérifiez l'adresse ou collez le texte de la recette.")
+    social = any(d in host for d in ("instagram.com", "facebook.com", "fb.watch", "fb.com"))
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True, headers={
+            "User-Agent": "facebookexternalhit/1.1" if social else UA,
+            "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
+        }) as hc:
+            r = await hc.get(url)
+        if r.status_code >= 400 and not social:
+            raise ValueError(f"status {r.status_code}")
+        html = r.text[:2_000_000]
+    except Exception as exc:
+        logger.warning("fetch failed %s: %s", url, exc)
+        raise HTTPException(422, "Impossible d'ouvrir ce lien. Vérifiez l'adresse ou collez le texte de la recette.")
+
+    soup = BeautifulSoup(html, "html.parser")
+
+    def meta(prop):
+        tag = soup.find("meta", attrs={"property": prop}) or soup.find("meta", attrs={"name": prop})
+        return tag.get("content") if tag and tag.get("content") else None
+
+    image_url = meta("og:image")
+    rec = find_jsonld_recipe(soup)
+    if rec:
+        image_url = jsonld_image(rec) or image_url
+        content = "Données structurées de la recette :\n" + json.dumps(rec, ensure_ascii=False)[:15000]
+    else:
+        for t in soup(["script", "style", "noscript", "svg", "header", "footer", "nav"]):
+            t.decompose()
+        parts = [meta("og:title") or "", meta("og:description") or "", meta("description") or ""]
+        body_text = re.sub(r"\n\s*\n+", "\n", soup.get_text("\n")).strip()
+        content = "\n".join(p for p in parts if p) + "\n\n" + body_text[:15000]
+        if len(content.strip()) < 80:
+            raise HTTPException(422, "Cette publication ne peut pas être lue directement. Copiez son texte dans l'onglet « Texte ».")
+    data = await ai_extract(f"Source : {url}\n\n{content}")
+    return await save_recipe(user, data, "url", source_url=url, image_url=image_url)
+
+
+@api.post("/import/text")
+async def import_text(body: TextIn, request: Request):
+    user = await current_user(request)
+    if len(body.text.strip()) < 20:
+        raise HTTPException(422, "Le texte est trop court pour contenir une recette.")
+    data = await ai_extract(body.text[:20000])
+    return await save_recipe(user, data, "text")
+
+
+@api.post("/import/image")
+async def import_image(request: Request, image: UploadFile = File(...)):
+    user = await current_user(request)
+    raw = await image.read()
+    if len(raw) > 15 * 1024 * 1024:
+        raise HTTPException(413, "Image trop lourde (15 Mo maximum).")
+    try:
+        from PIL import Image
+        img = Image.open(io.BytesIO(raw))
+        img = img.convert("RGB")
+        img.thumbnail((2048, 2048))
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=85)
+        raw = buf.getvalue()
+    except Exception as exc:
+        logger.warning("image conversion failed: %s", exc)
+        raise HTTPException(400, "Image illisible. Essayez une autre photo.")
+    b64 = base64.b64encode(raw).decode()
+    data = await ai_extract("Extrais la recette visible sur cette image (capture d'écran ou photo).", image_b64=b64)
+    return await save_recipe(user, data, "photo")
+
+
+# ---------------------------------------------------------------- Recipe routes
+@api.get("/categories")
+async def categories():
+    return CATEGORIES
+
+
+@api.get("/recipes")
+async def list_recipes(request: Request, q: Optional[str] = None, category: Optional[str] = None, favorite: bool = False):
+    user = await current_user(request)
+    query: dict = {"user_id": user["user_id"]}
+    if category:
+        query["category"] = category
+    if favorite:
+        query["favorite"] = True
+    if q:
+        query["title"] = {"$regex": re.escape(q), "$options": "i"}
+    docs = await db.recipes.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return [Recipe(**d).model_dump() for d in docs]
+
+
+async def get_owned(recipe_id: str, user: dict) -> dict:
+    doc = await db.recipes.find_one({"recipe_id": recipe_id, "user_id": user["user_id"]}, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "Recette introuvable")
+    return doc
+
+
+@api.get("/recipes/{recipe_id}")
+async def get_recipe(recipe_id: str, request: Request):
+    user = await current_user(request)
+    return Recipe(**await get_owned(recipe_id, user)).model_dump()
+
+
+@api.patch("/recipes/{recipe_id}")
+async def update_recipe(recipe_id: str, body: RecipeUpdate, request: Request):
+    user = await current_user(request)
+    await get_owned(recipe_id, user)
+    changes = body.model_dump(exclude_none=True)
+    if "category" in changes and changes["category"] not in CATEGORIES:
+        raise HTTPException(400, "Catégorie inconnue")
+    if changes:
+        await db.recipes.update_one({"recipe_id": recipe_id}, {"$set": changes})
+    return Recipe(**await get_owned(recipe_id, user)).model_dump()
+
+
+@api.delete("/recipes/{recipe_id}")
+async def delete_recipe(recipe_id: str, request: Request):
+    user = await current_user(request)
+    await get_owned(recipe_id, user)
+    await db.recipes.delete_one({"recipe_id": recipe_id})
+    return {"ok": True}
+
+
+app.include_router(api)
 
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=["*"],
+    allow_origin_regex=".*",
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("startup")
 async def start_index_build():
-    app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
+    app.state.index_task = asyncio.create_task(ensure_indexes())
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    app.state.index_task.cancel()  # stop a build still running before its client closes
+    app.state.index_task.cancel()
     with suppress(asyncio.CancelledError):
         await app.state.index_task
     client.close()

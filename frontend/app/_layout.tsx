@@ -1,17 +1,52 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
-import { LogBox, StyleSheet } from "react-native";
+import { useFonts } from "expo-font";
+import { Stack, useRouter, useSegments } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { ActivityIndicator, LogBox, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
+import { AuthProvider, useAuth } from "@/src/auth";
 import { ErrorBoundary } from "@/src/components/error-boundary";
+import { fontAssets } from "@/src/fonts";
 import { queryClient } from "@/src/query-client";
+import { useTheme } from "@/src/theme";
 
 // Disable logbox errors etc so that users can see the app
 // and agent works as expected.
-LogBox.ignoreAllLogs(true)
+LogBox.ignoreAllLogs(true);
+
+function Gate() {
+  const { user, loading } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+  const { colors } = useTheme();
+
+  useEffect(() => {
+    if (loading) return;
+    const onLogin = segments[0] === "login";
+    if (!user && !onLogin) router.replace("/login");
+    else if (user && onLogin) router.replace("/");
+  }, [user, loading, segments, router]);
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.surface }]}>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
+        <Stack.Screen name="cook/[id]" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
+      </Stack>
+      {loading && (
+        <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.surface }]} testID="app-loading">
+          <ActivityIndicator color={colors.brandPrimary} size="large" />
+        </View>
+      )}
+    </View>
+  );
+}
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts(fontAssets);
   // One app level ErrorBoundary; a render crash shows a reload screen
   // instead of a blank app. GestureHandlerRootView must wrap the whole tree
   // or any gesture/swipe/drawer screen crashes in Expo Go.
@@ -20,7 +55,7 @@ export default function RootLayout() {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <KeyboardProvider>
-            <Stack screenOptions={{ headerShown: false }} />
+            <AuthProvider>{fontsLoaded ? <Gate /> : <View style={styles.root} />}</AuthProvider>
           </KeyboardProvider>
         </QueryClientProvider>
       </ErrorBoundary>
@@ -29,7 +64,6 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
+  root: { flex: 1 },
+  center: { alignItems: "center", justifyContent: "center" },
 });

@@ -1,0 +1,91 @@
+import { uploadForm, LocalFile } from "@/src/utils/upload";
+
+export const BASE_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+
+let token: string | null = null;
+let onUnauthorized: () => void = () => {};
+
+export const setAuthToken = (t: string | null) => {
+  token = t;
+};
+export const setUnauthorizedHandler = (fn: () => void) => {
+  onUnauthorized = fn;
+};
+
+export type Ingredient = { quantity: number | null; unit: string; name: string };
+export type Recipe = {
+  recipe_id: string;
+  title: string;
+  description: string;
+  image_url: string | null;
+  source_url: string | null;
+  source_type: "url" | "text" | "photo";
+  servings: number;
+  prep_time: number | null;
+  cook_time: number | null;
+  category: string;
+  ingredients: Ingredient[];
+  steps: string[];
+  favorite: boolean;
+  created_at: string;
+};
+export type User = { user_id: string; email: string; name?: string; picture?: string };
+
+export const CATEGORIES = ["Apéritif", "Entrée", "Plat", "Dessert", "Boisson", "Petit-déjeuner", "Autre"];
+export const PLACEHOLDER_IMAGE =
+  "https://images.unsplash.com/photo-1559811814-e2c57b5e69df?crop=entropy&cs=srgb&fm=jpg&q=70&w=900";
+
+async function handle<T>(res: Response): Promise<T> {
+  if (res.status === 401) {
+    onUnauthorized();
+    throw new Error("Session expirée, reconnectez-vous.");
+  }
+  if (!res.ok) {
+    let msg = "Une erreur est survenue.";
+    try {
+      const j = await res.json();
+      if (typeof j.detail === "string") msg = j.detail;
+    } catch {}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const res = await fetch(`${BASE_URL}/api${path}`, {
+    method: init.method ?? "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+  });
+  return handle<T>(res);
+}
+
+export async function uploadRecipeImage(file: LocalFile): Promise<Recipe> {
+  const res = await uploadForm(`${BASE_URL}/api/import/image`, {
+    files: { image: file },
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  return handle<Recipe>(res as unknown as Response);
+}
+
+export function formatQty(q: number | null, factor: number): string {
+  if (q === null || q === undefined) return "";
+  const v = q * factor;
+  const rounded = v >= 10 ? Math.round(v) : Math.round(v * 100) / 100;
+  const fractions: Record<string, string> = { "0.25": "¼", "0.5": "½", "0.75": "¾", "0.33": "⅓", "0.67": "⅔" };
+  const int = Math.floor(rounded);
+  const dec = (Math.round((rounded - int) * 100) / 100).toString();
+  if (fractions[dec]) return int > 0 ? `${int}${fractions[dec]}` : fractions[dec];
+  return String(rounded).replace(".", ",");
+}
+
+export function formatMinutes(m: number | null): string | null {
+  if (!m) return null;
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r ? `${h} h ${r}` : `${h} h`;
+}
