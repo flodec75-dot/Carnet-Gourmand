@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
-import { Recipe, api } from "@/src/api";
+import { CATEGORIES, Recipe, api } from "@/src/api";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -29,12 +29,35 @@ const parseInt0 = (s: string): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+const EMPTY_RECIPE: Recipe = {
+  recipe_id: "",
+  title: "",
+  description: "",
+  image_url: null,
+  source_url: null,
+  source_type: "manual",
+  servings: 4,
+  prep_time: null,
+  cook_time: null,
+  category: "Plat",
+  ingredients: [{ quantity: null, unit: "", name: "" }],
+  steps: [""],
+  favorite: false,
+  created_at: "",
+};
+
 export default function EditRecipe() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: recipe, isError, refetch } = useQuery({ queryKey: ["recipe", id], queryFn: () => api<Recipe>(`/recipes/${id}`) });
+  const isNew = id === "new";
+  const { data: recipe, isError, refetch } = useQuery({
+    queryKey: ["recipe", id],
+    queryFn: () => api<Recipe>(`/recipes/${id}`),
+    enabled: !isNew,
+  });
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useStyles();
+  if (isNew) return <EditForm recipe={EMPTY_RECIPE} isNew />;
   if (!recipe) {
     return (
       <View style={[styles.root, styles.center]}>
@@ -57,7 +80,7 @@ export default function EditRecipe() {
   return <EditForm recipe={recipe} />;
 }
 
-function EditForm({ recipe }: { recipe: Recipe }) {
+function EditForm({ recipe, isNew = false }: { recipe: Recipe; isNew?: boolean }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
@@ -72,16 +95,23 @@ function EditForm({ recipe }: { recipe: Recipe }) {
     recipe.ingredients.map((i) => ({ key: newKey(), quantity: qtyToText(i.quantity), unit: i.unit, name: i.name })),
   );
   const [steps, setSteps] = useState<StepDraft[]>(() => recipe.steps.map((s) => ({ key: newKey(), text: s })));
+  const [category, setCategory] = useState(recipe.category);
   const [error, setError] = useState<string | null>(null);
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace({ pathname: "/recipe/[id]", params: { id: recipe.recipe_id } }));
+  const goBack = () =>
+    router.canGoBack()
+      ? router.back()
+      : isNew
+        ? router.replace("/")
+        : router.replace({ pathname: "/recipe/[id]", params: { id: recipe.recipe_id } });
 
   const save = useMutation({
     mutationFn: () =>
-      api<Recipe>(`/recipes/${recipe.recipe_id}`, {
-        method: "PATCH",
+      api<Recipe>(isNew ? "/recipes" : `/recipes/${recipe.recipe_id}`, {
+        method: isNew ? "POST" : "PATCH",
         body: {
           title: title.trim(),
           description: description.trim(),
+          category,
           servings: Math.max(1, parseInt0(servings) ?? recipe.servings),
           prep_time: parseInt0(prep),
           cook_time: parseInt0(cook),
@@ -93,9 +123,10 @@ function EditForm({ recipe }: { recipe: Recipe }) {
       }),
     onMutate: () => setError(null),
     onSuccess: (r) => {
-      qc.setQueryData(["recipe", recipe.recipe_id], r);
+      qc.setQueryData(["recipe", r.recipe_id], r);
       qc.invalidateQueries({ queryKey: ["recipes"] });
-      goBack();
+      if (isNew) router.replace({ pathname: "/recipe/[id]", params: { id: r.recipe_id } });
+      else goBack();
     },
     onError: (e: Error) => setError(e.message || "L'enregistrement a échoué."),
   });
@@ -126,7 +157,9 @@ function EditForm({ recipe }: { recipe: Recipe }) {
         <Pressable testID="edit-cancel-button" onPress={goBack} style={styles.headerBtn} hitSlop={6}>
           <Feather name="x" size={22} color={colors.onSurface} />
         </Pressable>
-        <Text style={styles.headerTitle}>Modifier</Text>
+        <Text style={styles.headerTitle} testID="edit-header-title">
+          {isNew ? "Nouvelle recette" : "Modifier"}
+        </Text>
         <Pressable testID="edit-save-button" onPress={onSave} disabled={save.isPending} style={styles.saveBtn}>
           {save.isPending ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.saveText}>Enregistrer</Text>}
         </Pressable>
@@ -157,15 +190,27 @@ function EditForm({ recipe }: { recipe: Recipe }) {
           placeholderTextColor={colors.muted}
         />
 
+        <Text style={styles.label}>Catégorie</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow} contentContainerStyle={styles.chipRowContent}>
+          {CATEGORIES.map((cat) => {
+            const active = cat === category;
+            return (
+              <Pressable key={cat} testID={`edit-category-${cat}`} onPress={() => setCategory(cat)} style={[styles.chip, active && styles.chipActive]}>
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{cat}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
         <View style={styles.row3}>
           {[
-            { label: "Portions", value: servings, set: setServings, id: "edit-servings-input" },
-            { label: "Prépa (min)", value: prep, set: setPrep, id: "edit-prep-input" },
-            { label: "Cuisson (min)", value: cook, set: setCook, id: "edit-cook-input" },
+            { label: "Portions", value: servings, set: setServings, id: "edit-servings-input", hint: "" },
+            { label: "Prépa", value: prep, set: setPrep, id: "edit-prep-input", hint: "min" },
+            { label: "Cuisson", value: cook, set: setCook, id: "edit-cook-input", hint: "min" },
           ].map((f) => (
             <View key={f.id} style={styles.flex1}>
-              <Text style={styles.label}>{f.label}</Text>
-              <TextInput testID={f.id} value={f.value} onChangeText={(t) => f.set(t.replace(/[^0-9]/g, ""))} keyboardType="number-pad" style={styles.input} />
+              <Text style={styles.label} numberOfLines={1}>{f.label}</Text>
+              <TextInput testID={f.id} value={f.value} onChangeText={(t) => f.set(t.replace(/[^0-9]/g, ""))} keyboardType="number-pad" style={styles.input} placeholder={f.hint} placeholderTextColor={colors.muted} />
             </View>
           ))}
         </View>
@@ -263,8 +308,8 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.surface,
   },
   headerBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontFamily: fonts.displayBold, fontSize: 26, color: c.onSurface },
-  saveBtn: { height: 40, minWidth: 110, paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
+  headerTitle: { flex: 1, fontFamily: fonts.displayBold, fontSize: 24, color: c.onSurface, marginHorizontal: spacing.sm },
+  saveBtn: { height: 44, minWidth: 110, paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
   saveText: { fontFamily: fonts.bold, fontSize: 14, color: c.onBrandPrimary },
   content: { padding: spacing.xl },
   error: { fontFamily: fonts.medium, fontSize: 14, color: c.onError, backgroundColor: c.error, padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.md },
@@ -282,6 +327,12 @@ const useStyles = makeStyles((c) => ({
   },
   multiline: { minHeight: 88, paddingTop: spacing.md, textAlignVertical: "top" },
   row3: { flexDirection: "row", gap: spacing.sm },
+  chipRow: { height: 56, flexGrow: 0, marginHorizontal: -spacing.xl },
+  chipRowContent: { gap: spacing.sm, paddingHorizontal: spacing.xl, alignItems: "center" },
+  chip: { height: 36, flexShrink: 0, paddingHorizontal: spacing.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary, justifyContent: "center" },
+  chipActive: { backgroundColor: c.brandTertiary, borderColor: c.brandPrimary },
+  chipText: { fontFamily: fonts.medium, fontSize: 14, color: c.onSurface },
+  chipTextActive: { color: c.onBrandTertiary },
   flex1: { flex: 1 },
   shrink: { minWidth: 0 },
   retryBtn: { marginTop: spacing.lg, height: 44, paddingHorizontal: spacing.xl, borderRadius: radius.lg, backgroundColor: c.brandPrimary, justifyContent: "center" },

@@ -24,6 +24,9 @@ User choices: import via link, pasted text, screenshot/photo; servings adjuster,
 - Edit screen /edit/[id]: title, description, servings, times, ingredients (add/remove), steps (add/remove/reorder); PATCH /api/recipes/{id} extended
 - Expo Go Google redirect fixed (exp://hostUri/--/)
 
+## Own recipes (2026-12-08)
+- POST /api/recipes (source_type manual); Import tab 'Saisir ma propre recette' -> /edit/new; category picker in form
+
 ## Backlog
 - P1: edit recipe text/ingredients manually; store uploaded photo as recipe image (object storage)
 - P1: share-sheet import from Instagram/Facebook apps (needs native build)

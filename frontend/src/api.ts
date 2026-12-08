@@ -19,7 +19,7 @@ export type Recipe = {
   description: string;
   image_url: string | null;
   source_url: string | null;
-  source_type: "url" | "text" | "photo";
+  source_type: "url" | "text" | "photo" | "manual";
   servings: number;
   prep_time: number | null;
   cook_time: number | null;

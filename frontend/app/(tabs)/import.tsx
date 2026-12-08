@@ -97,6 +97,15 @@ export default function ImportScreen() {
       <View style={[styles.header, { paddingTop: insets.top + spacing.lg }]}>
         <Text style={styles.title}>Importer</Text>
         <Text style={styles.subtitle}>L’IA récupère et met en forme la recette pour vous.</Text>
+        <Pressable
+          testID="import-manual-button"
+          onPress={() => router.push({ pathname: "/edit/[id]", params: { id: "new" } })}
+          style={({ pressed }) => [styles.manualBtn, pressed && { opacity: 0.8 }]}
+        >
+          <Feather name="edit-3" size={18} color={colors.brandPrimary} />
+          <Text style={styles.manualText}>Saisir ma propre recette</Text>
+          <Feather name="chevron-right" size={18} color={colors.muted} />
+        </Pressable>
         <View style={styles.segment}>
           {MODES.map((m) => {
             const active = m.key === mode;
@@ -251,6 +260,19 @@ const useStyles = makeStyles((c) => ({
   header: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, borderBottomWidth: 1, borderBottomColor: c.divider },
   title: { fontFamily: fonts.displayBold, fontSize: 40, color: c.onSurface },
   subtitle: { fontFamily: fonts.body, fontSize: 15, color: c.muted, marginTop: 2 },
+  manualBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    height: 48,
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surfaceSecondary,
+  },
+  manualText: { flex: 1, fontFamily: fonts.bold, fontSize: 15, color: c.onSurface },
   segment: { flexDirection: "row", backgroundColor: c.surfaceTertiary, borderRadius: radius.lg, padding: 4, marginTop: spacing.lg },
   segItem: { flex: 1, height: 40, borderRadius: radius.md, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   segItemActive: { backgroundColor: c.surfaceInverse },

@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the manual recipe creation feature (POST /api/recipes and the /edit/new screen) and re-checked editing. Backend: 34/34 pytest passed (20 new tests in test_recipe_create.py plus the existing test_recipe_edit.py). Frontend (Playwright at 375x667 and 360x740): everything requested works. This covers the Import tab button, the empty 'Nouvelle recette' form with Plat as the default category, the client-side checks (title, servings, quantity), adding and reordering rows, choosing Dessert, saving, landing on the detail screen with the right data, the library listing, the edit regression (PATCH plus category chip) and Cancel from a deep link going to '/'. No functional bugs found, only minor polish items. No deprecated Expo packages were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/recipes", "issue": "An empty-string title ({\"title\":\"\"}) returns 422 with an English Pydantic error list, because RecipeUpdate has min_length=1. Whitespace-only, null or missing titles correctly return 400 'Le titre est obligatoire'. The responses are inconsistent, but the UI checks the title before sending, so users never see this."},
+      {"endpoint": "POST /api/recipes", "issue": "A recipe created without a category defaults to 'Autre' (Recipe model default), while the UI defaults to 'Plat'. Only matters for API clients. The payload also accepts 'favorite', which is harmless."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "edit/new header", "issues": ["At 360px wide, the 26px 'Nouvelle recette' title is only 2px from the Enregistrer button and looks cramped. At 375px it is barely OK. Consider fontSize 22 or numberOfLines={1} with flexShrink.", "The Enregistrer button is 40px tall, under the 44px touch-target minimum."]},
+      {"screen": "edit form time row", "issues": ["At 360px the 'CUISSON (MIN)' label wraps to two lines, so its input sits lower than Portions and Prépa. Consider shorter labels or numberOfLines={1}."]},
+      {"screen": "recipe detail / library", "issues": ["Manual recipes with no image fall back to the same bread photo, even for desserts like a chocolate mousse. A category-based placeholder or a neutral illustration would fit better."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_recipe_create.py", "/app/backend/tests/test_recipe_edit.py", "/app/test_reports/pytest/pytest_iter9.xml"],
+  "action_items": [
+    "(Low) Make POST /api/recipes return 400 for an empty-string title, for example by dropping min_length from RecipeUpdate.title and relying on clean_changes.",
+    "(Low) Tidy the edit header at 360px wide: smaller title font or numberOfLines={1}, and a 44px save button.",
+    "(Low) Stop the time-row label wrapping at 360px wide.",
+    "(Optional) Use a category-relevant placeholder image for manual recipes."
+  ],
+  "critical_code_review_comments": [
+    "server.py create_recipe reuses RecipeUpdate and clean_changes. This is DRY, and client-supplied user_id, recipe_id and source_type are ignored (verified).",
+    "edit/[id].tsx: the double-save guard (disabled while pending) is correct, and router.replace to the detail screen means Back goes to the Import tab rather than the form."
+  ],
+  "updated_files": ["/app/backend/tests/test_recipe_create.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. All TEST_ recipes I created through the API or UI were deleted by id; GET returned 404 after delete. I did not create 'Test manuel' in user_test01's library and did not touch it.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Auth: localStorage auth_token = JSON.stringify('test_session_token_123'). Manual creation: /edit/new (import-manual-button). Run pytest on tests/test_recipe_create.py and tests/test_recipe_edit.py for regression; they clean up after themselves."
+}

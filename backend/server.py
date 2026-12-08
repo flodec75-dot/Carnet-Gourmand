@@ -92,7 +92,7 @@ class Recipe(BaseModel):
     description: str = ""
     image_url: Optional[str] = None
     source_url: Optional[str] = None
-    source_type: str = "text"  # url | text | photo
+    source_type: str = "text"  # url | text | photo | manual
     servings: int = 4
     prep_time: Optional[int] = None
     cook_time: Optional[int] = None
@@ -104,7 +104,7 @@ class Recipe(BaseModel):
 
 
 class RecipeUpdate(BaseModel):
-    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    title: Optional[str] = Field(None, max_length=200)
     description: Optional[str] = Field(None, max_length=1000)
     category: Optional[str] = None
     favorite: Optional[bool] = None
@@ -427,17 +427,11 @@ async def get_recipe(recipe_id: str, request: Request):
     return Recipe(**await get_owned(recipe_id, user)).model_dump()
 
 
-@api.patch("/recipes/{recipe_id}")
-async def update_recipe(recipe_id: str, body: RecipeUpdate, request: Request):
-    user = await current_user(request)
-    await get_owned(recipe_id, user)
-    changes = body.model_dump(exclude_unset=True)
-    # Times may be cleared explicitly with null; other fields ignore null.
-    changes = {k: v for k, v in changes.items() if v is not None or k in ("prep_time", "cook_time")}
+def clean_changes(changes: dict) -> dict:
     if "category" in changes and changes["category"] not in CATEGORIES:
         raise HTTPException(400, "Catégorie inconnue")
     if "title" in changes:
-        changes["title"] = changes["title"].strip()
+        changes["title"] = (changes["title"] or "").strip()
         if not changes["title"]:
             raise HTTPException(400, "Le titre est obligatoire")
     if "ingredients" in changes:
@@ -446,6 +440,33 @@ async def update_recipe(recipe_id: str, body: RecipeUpdate, request: Request):
         ]
     if "steps" in changes:
         changes["steps"] = [s.strip() for s in changes["steps"] if s.strip()]
+    return changes
+
+
+@api.post("/recipes")
+async def create_recipe(body: RecipeUpdate, request: Request):
+    user = await current_user(request)
+    data = clean_changes({k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None})
+    if not data.get("title"):
+        raise HTTPException(400, "Le titre est obligatoire")
+    recipe = Recipe(
+        recipe_id=f"rec_{uuid.uuid4().hex[:12]}",
+        user_id=user["user_id"],
+        source_type="manual",
+        created_at=datetime.now(timezone.utc).isoformat(),
+        **data,
+    )
+    await db.recipes.insert_one(recipe.model_dump())
+    return recipe.model_dump()
+
+
+@api.patch("/recipes/{recipe_id}")
+async def update_recipe(recipe_id: str, body: RecipeUpdate, request: Request):
+    user = await current_user(request)
+    await get_owned(recipe_id, user)
+    changes = body.model_dump(exclude_unset=True)
+    # Times may be cleared explicitly with null; other fields ignore null.
+    changes = clean_changes({k: v for k, v in changes.items() if v is not None or k in ("prep_time", "cook_time")})
     if changes:
         await db.recipes.update_one({"recipe_id": recipe_id}, {"$set": changes})
     return Recipe(**await get_owned(recipe_id, user)).model_dump()
