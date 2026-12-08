@@ -12,8 +12,15 @@ import { AuthProvider, useAuth } from "@/src/auth";
 import { ErrorBoundary } from "@/src/components/error-boundary";
 import { fontAssets } from "@/src/fonts";
 import { queryClient } from "@/src/query-client";
+import { initializeRevenueCat, SubscriptionProvider } from "@/src/revenuecat";
 import { shareIntentEnabled } from "@/src/share-intent";
 import { useTheme } from "@/src/theme";
+
+try {
+  initializeRevenueCat();
+} catch (err) {
+  console.warn("RevenueCat unavailable:", err);
+}
 
 // Disable logbox errors etc so that users can see the app
 // and agent works as expected.
@@ -35,12 +42,14 @@ function Gate() {
   }, [user, loading, segments, router, hasShareIntent]);
 
   return (
+    <SubscriptionProvider userId={user?.user_id ?? null}>
     <View style={[styles.root, { backgroundColor: colors.surface }]}>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
         <Stack.Screen name="cook/[id]" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="edit/[id]" options={{ animation: "slide_from_bottom" }} />
         <Stack.Screen name="share/[id]" options={{ animation: "slide_from_bottom" }} />
+        <Stack.Screen name="paywall" options={{ animation: "slide_from_bottom" }} />
       </Stack>
       {loading && (
         <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.surface }]} testID="app-loading">
@@ -48,6 +57,7 @@ function Gate() {
         </View>
       )}
     </View>
+    </SubscriptionProvider>
   );
 }
 

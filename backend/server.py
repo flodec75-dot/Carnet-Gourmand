@@ -281,7 +281,16 @@ async def save_recipe(user: dict, data: dict, source_type: str, source_url=None,
         created_at=datetime.now(timezone.utc).isoformat(),
     )
     await db.recipes.insert_one(recipe.model_dump())
+    # Usage counter shown in the app (free plan quota is checked client-side).
+    await db.users.update_one({"user_id": user["user_id"]}, {"$inc": {"ai_imports": 1}})
     return recipe.model_dump()
+
+
+@api.get("/usage")
+async def usage(request: Request):
+    user = await current_user(request)
+    doc = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0, "ai_imports": 1})
+    return {"ai_imports": int((doc or {}).get("ai_imports", 0))}
 
 
 def find_jsonld_recipe(soup: BeautifulSoup):

@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the RevenueCat subscription feature in the backend and the Expo web preview at 375x667. Backend: 7/7 new usage/quota tests pass and the 65 regression tests pass. Frontend: the paywall, Test Store purchase (cancel, failed and valid paths), restore, quota banner and gating at 5 imports all work, and manual entry stays free. The purchase gives entitlement 'pro' and the profile shows 'Carnet Gourmand Pro'. One HIGH bug: there is a race on cold load. The anonymous Purchases.getCustomerInfo() query resolves after logIn() and overwrites the Pro CustomerInfo, so a paying user often sees 'Formule gratuite', the subscribe button and the paywall instead of Pro. It reproduced on 3 of 5 fresh loads, with timestamps. No deprecated packages were found (no expo-av, expo-barcode-scanner or expo-background-fetch) and there are no SafeAreaView issues. No api.revenuecat.com calls in the app code, and no subscription endpoint, is_pro field or webhook on the backend.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/import/url|text|image", "issue": "The free quota is only checked in the client; the backend does not enforce it. This is by design (no subscription state on the backend), but anyone with a token can call the AI import routes without limit."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SubscriptionProvider customer-info race", "issue": "On a fresh app load, the ['revenuecat','customer-info'] query starts Purchases.getCustomerInfo() while the user is still $RCAnonymousID. logIn(user_test01) then resolves with the pro entitlement and calls setQueryData. After that, the earlier anonymous getCustomerInfo response arrives and overwrites the cache with the no-pro info. Result: profile-plan shows 'Formule gratuite', the paywall shows paywall-usage and paywall-subscribe-button instead of paywall-active, and gating still applies to a paying user until a later refetch (staleTime is 60s). Network trace: identify 200 with pro at t=1.00s, then GET subscribers/$RCAnonymousID 201 with no pro at t=1.03s, and the UI stayed free. Reference: /app/frontend/src/revenuecat.tsx:48-52,65-70", "testID": "profile-plan, paywall-active", "priority": "HIGH"},
+      {"component": "RevenueCat logIn has no retry", "issue": "One fresh load got POST /v1/subscribers/identify 429 (code 7638 'another request in flight'). When logIn throws, rcIdentityRef stays null and the effect only runs again if userId changes. Identity then stays unbound for the whole session: identityReady is false, the subscribe button is disabled, and the user is shown as free. Reference: /app/frontend/src/revenuecat.tsx:43-63", "testID": "paywall-subscribe-button", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "RevenueCat identity gate (playbook)", "issue": "Purchases are correctly attributed to user_test01: GET /v1/subscribers/user_test01 returns pro, and a fresh browser context sees Pro after the race. However, the RC customer's original_app_user_id is '$RCAnonymousID:28909804...'. This happens because configure() is called without an appUserID and the first logIn() aliases the anonymous ID. The playbook check (originalAppUserId must equal the app user id) therefore fails. Consider configuring with the known user id once the session is restored, or confirm that this aliasing is acceptable.", "affected_testIDs": ["paywall-subscribe-button"]}
+    ],
+    "design_issues": [
+      {"screen": "Paywall (375x667)", "issues": ["The annual package (selected by default) is below the fold because the footer is tall. The user sees only 'Mensuel' unselected, and tapping S'abonner selects annual without the user seeing it (the confirm dialog does show the price). Consider showing both packages above the footer or reducing the footer height."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_usage_quota.py", "/app/test_reports/pytest/pytest_usage.xml"],
+  "action_items": [
+    "HIGH: Fix the customer-info race in src/revenuecat.tsx. Options: key the query by the bound identity (queryKey ['revenuecat','customer-info', boundUserId]) and enable it only once identity is settled (enabled: rcEnabled && (!userId || identityReady)); or call queryClient.cancelQueries({queryKey:['revenuecat','customer-info']}) before setQueryData after logIn (then invalidate).",
+    "MEDIUM: Retry logIn on failure (for example with backoff, or by clearing state so the next mount or paywall open retries) instead of leaving identity unbound for the session.",
+    "LOW: Make both paywall packages visible above the footer on small screens.",
+    "Optional: decide whether original_app_user_id being an anonymous alias is acceptable; if not, configure Purchases with appUserID when the session is already known."
+  ],
+  "critical_code_review_comments": [
+    "Quota is enforced only in the client (import.tsx:100). If the /usage query fails, usage is undefined, remaining defaults to 5, and gating is bypassed.",
+    "revenuecat.tsx:52: setQueryData after logIn does not cancel the in-flight anonymous getCustomerInfo query, which is the root cause of the HIGH bug."
+  ],
+  "updated_files": ["/app/backend/tests/test_usage_quota.py"],
+  "success_rate": {"backend": "100% (7/7 new + 65/65 regression)", "frontend": "~85% (all flows pass; Pro state intermittently lost on cold load due to race)"},
+  "seed_data_creation": "Nothing seeded. TEST_ recipes created by tests were deleted by id. user_test01.ai_imports was set to 4 or 5 temporarily and reset to 0. A Test Store monthly subscription was bought for user_test01 (expired at 21:00:25Z; sandbox renewals may occur).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Web: add_init_script localStorage auth_token=JSON.stringify('test_session_token_123'). The Test Store purchase UI renders in-page with the buttons 'Test valid purchase', 'Test failed purchase' and 'Cancel'. Test Store monthly subscriptions last about 5 minutes. To reproduce the race, load /profile or /paywall fresh several times while Pro and watch the order of identify vs GET subscribers/$RCAnonymousID responses. DB name is test_database.",
+  "rca_of_issue": "Cold-load race: customerInfoQuery (enabled immediately) and Purchases.logIn are both called at mount. If the anonymous GET /subscribers/$RCAnonymousID resolves after POST /subscribers/identify, react-query writes the stale anonymous CustomerInfo over the Pro info set by setQueryData(). Mitigation: cancel the query or gate it on identity, or include the identity in the query key."
+}

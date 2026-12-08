@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend retest of the iteration_12 LOW fixes plus a regression smoke test, run in the Expo web preview at 375x667. RevenueCat identify calls were delayed or failed with page.route, and /api/import/** was mocked so no AI calls were made. All 4 LOW fixes pass. (1) Retry budget: with identify always failing there were 5 attempts (0.6, 2.2, 5.2, 9.7, 15.7s), then paywall-error appeared. With 2 transient failures, binding succeeded on attempt 3 and no error showed. The per-user reset (the attemptUserRef and prevUserId code) is correct on code review. It cannot be checked at runtime on web, because web sign-in reloads the whole page. (2) paywall-restore-button is aria-disabled=true until identity is bound, then enabled. While loading, subscribe is hidden and paywall-loading shows. After the identity error, subscribe and restore both stay disabled. (3) No 'Formule gratuite' flash: profile-plan shows 'Abonnement…' while loading. A Pro user's cold load showed only 'Abonnement…' and then 'Carnet Gourmand Pro' (sampled every 250ms for 5s). import-quota-banner is hidden while loading. (4) Import submit: the spinner ('Extraction de la recette en cours…') shows at once while /api/usage is fetched, the earlier 'Connexion impossible' error is cleared, and the button is aria-disabled. Three quick taps made exactly 1 import POST. Regression: a free user at 5 imports is sent to /paywall with 0 import calls, and close goes back. Test Store purchase (monthly → 'Test valid purchase') completes and the paywall closes. REGRESSION FOUND AND FIXED: after a successful purchase, the in-session state stayed free. import-quota-banner still showed and profile-plan said 'Formule gratuite' until a reload, because the purchase result was never written to the query cache and the CustomerInfo update listener does not update it on web. I added onSuccess setQueryData to the purchase and restore mutations and verified: the banner disappears at once, profile-plan shows 'Carnet Gourmand Pro' without a reload, and the paywall shows paywall-active. New LOW issue: a Pro user who has used 5 or more imports and taps Import before RevenueCat status loads is sent to the paywall. No deprecated expo packages found. No api.revenuecat.com calls.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Import submit gate", "issue": "submit() checks only !sub.isSubscribed. While sub.statusLoading (identity not bound yet), isSubscribed is false, so a Pro user with ai_imports>=5 who taps Import is pushed to /paywall. Reproduced with identify delayed 6s: url=/paywall, which then shows 'Vous êtes abonné à Pro'. Reference: frontend/app/(tabs)/import.tsx:103", "testID": "import-submit-button", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Test Store purchase → in-session Pro unlock", "issue": "FIXED BY TESTING AGENT. purchaseMutation and restoreMutation did not write the returned CustomerInfo to the ['revenuecat','customer-info',userId] cache, and on web addCustomerInfoUpdateListener did not update it. After a successful purchase the paywall closed but the quota banner and 'Formule gratuite' stayed until a reload (staleTime 60s). Added onSuccess setQueryData; verified.", "affected_testIDs": ["import-quota-banner", "profile-plan", "paywall-active"]}
+    ],
+    "design_issues": [
+      {"screen": "Paywall", "issues": ["The identity-error text (paywall-error) sits below the package list inside the ScrollView. At 375x667 it is off-screen under the footer, and the user only sees disabled buttons unless they scroll. Consider showing it near the footer.", "Pro users still see selectable package radios (annual and monthly) even though subscribe is hidden. Consider hiding the packages when isSubscribed."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_rc_free_users.py"],
+  "action_items": [
+    "LOW: in import.tsx submit(), when sub.statusLoading is true, wait for status or treat the user as unknown rather than free. For example, disable submit or show the spinner until !statusLoading, so Pro users at 5 or more imports are not sent to the paywall.",
+    "Review the testing agent's change in src/revenuecat.tsx: purchase and restore onSuccess now write CustomerInfo to the query cache.",
+    "Optional: move paywall-error near the footer, and hide the package list for subscribed users."
+  ],
+  "critical_code_review_comments": [
+    "revenuecat.tsx: setIdentityError(null) is called during render when userId changes, the React 'adjust state on prop change' pattern. This is fine. A pending retry setTimeout from the previous user may fire one extra effect run for the new user, which is harmless (it is a no-op if already bound).",
+    "When identityError is set, statusLoading becomes false and profile-plan falls back to 'Formule gratuite', even for a Pro user whose binding failed. This is acceptable, but the label could say that status is unknown."
+  ],
+  "updated_files": ["/app/frontend/src/revenuecat.tsx", "/app/backend/tests/seed_rc_free_users.py"],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% of requested items after fix (1 regression fixed in-session; 1 new LOW edge case)"},
+  "seed_data_creation": "Created TEST_rc13_free_a (5 imports), _b (2), _c (0) and _d (1, later 5), with sessions test_session_TEST_rc13_a/b/c/d, using backend/tests/seed_rc_free_users.py. All were removed by id afterwards. B, C and D bought simulated Test Store monthly subscriptions in RevenueCat (throwaway ids). user_test01 was not touched: ai_imports=0 and test_session_token_123 is intact.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Web Test Store purchase: paywall-package-monthly → paywall-subscribe-button → paywall-confirm-button → get_by_role('button', name='Test valid purchase'). On web, CustomerInfo listener updates are unreliable, so check the in-session UI right after purchase, not only after a reload. On web, localStorage 'revenuecat_user_id' keeps the $RCAnonymousID even after logIn. This is not an identity bug: purchase succeeds and the purchase guard checks getAppUserID. Use the seed_rc_free_users.py seed/remove commands for throwaway free users.",
+  "rca_of_issue": "In-session Pro not unlocking: the purchase flow relied only on Purchases.addCustomerInfoUpdateListener to refresh the cached CustomerInfo. In the web preview the listener did not deliver the post-purchase info, so customerInfoQuery kept the pre-purchase (free) data until staleTime expired or the page reloaded. Mitigation applied: the mutation onSuccess writes the returned CustomerInfo to the bound user's query key."
+}

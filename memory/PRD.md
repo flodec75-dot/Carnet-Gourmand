@@ -32,6 +32,10 @@ User choices: import via link, pasted text, screenshot/photo; servings adjuster,
 - Share screen /share/[id]: image card (view-shot + expo-sharing, native) + text share
 - expo-share-intent: receive links/text/images from other apps -> Import tab prefilled (native build only)
 
+## Subscription (2026-12-09)
+- RevenueCat (proj9659c877) entitlement pro, $rc_monthly 9.99 / $rc_annual 79.99; src/revenuecat.tsx, /paywall, quota banner on Import, plan card on Profile
+- Free plan: 5 AI imports (counter users.ai_imports via GET /api/usage, client-side gating); manual entry free
+
 ## Backlog
 - P1: edit recipe text/ingredients manually; store uploaded photo as recipe image (object storage)
 - P1: share-sheet import from Instagram/Facebook apps (needs native build)

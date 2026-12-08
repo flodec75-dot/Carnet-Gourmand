@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
@@ -10,6 +10,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 
 import { Recipe, api, uploadRecipeImage } from "@/src/api";
 import { toSharedPayload } from "@/src/share-intent";
+import { FREE_AI_IMPORTS, useSubscription } from "@/src/revenuecat";
 import { useShareIntentContext } from "expo-share-intent";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
@@ -39,6 +40,9 @@ export default function ImportScreen() {
   const [camState, setCamState] = useState<CamState>("idle");
   const [sharedNote, setSharedNote] = useState(false);
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
+  const sub = useSubscription();
+  const { data: usage } = useQuery({ queryKey: ["usage"], queryFn: () => api<{ ai_imports: number }>("/usage") });
+  const remaining = Math.max(0, FREE_AI_IMPORTS - (usage?.ai_imports ?? 0));
 
   // Content shared from Instagram, Facebook, a browser… prefills the right mode.
   useEffect(() => {
@@ -93,6 +97,30 @@ export default function ImportScreen() {
   };
 
   const submit = async () => {
+    if (loading) return;
+    if (sub.statusLoading) {
+      setError("Vérification de votre abonnement… réessayez dans un instant.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    if (!sub.isSubscribed) {
+      let used = usage?.ai_imports;
+      if (used === undefined) {
+        try {
+          used = (await qc.fetchQuery({ queryKey: ["usage"], queryFn: () => api<{ ai_imports: number }>("/usage") })).ai_imports;
+        } catch {
+          setError("Connexion impossible. Vérifiez votre réseau et réessayez.");
+          setLoading(false);
+          return;
+        }
+      }
+      if (used >= FREE_AI_IMPORTS) {
+        setLoading(false);
+        router.push("/paywall");
+        return;
+      }
+    }
     setLoading(true);
     setError(null);
     try {
@@ -106,6 +134,7 @@ export default function ImportScreen() {
           mimeType: photo!.mimeType || "image/jpeg",
         });
       qc.invalidateQueries({ queryKey: ["recipes"] });
+      qc.invalidateQueries({ queryKey: ["usage"] });
       setUrl("");
       setText("");
       setPhoto(null);
@@ -132,6 +161,17 @@ export default function ImportScreen() {
           <Text style={styles.manualText}>Saisir ma propre recette</Text>
           <Feather name="chevron-right" size={18} color={colors.muted} />
         </Pressable>
+        {!sub.isSubscribed && !sub.statusLoading && usage && (
+          <Pressable testID="import-quota-banner" onPress={() => router.push("/paywall")} style={styles.quota}>
+            <Feather name="zap" size={16} color={colors.brandPrimary} />
+            <Text style={styles.quotaText} testID="import-quota-text">
+              {remaining > 0
+                ? `${remaining} import${remaining > 1 ? "s" : ""} gratuit${remaining > 1 ? "s" : ""} restant${remaining > 1 ? "s" : ""}`
+                : "Imports gratuits épuisés"}
+            </Text>
+            <Text style={styles.quotaLink}>Passer à Pro</Text>
+          </Pressable>
+        )}
         <View style={styles.segment}>
           {MODES.map((m) => {
             const active = m.key === mode;
@@ -305,6 +345,9 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.surfaceSecondary,
   },
   manualText: { flex: 1, fontFamily: fonts.bold, fontSize: 15, color: c.onSurface },
+  quota: { flexDirection: "row", alignItems: "center", gap: spacing.sm, height: 44, marginTop: spacing.sm },
+  quotaText: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: c.onSurface },
+  quotaLink: { fontFamily: fonts.bold, fontSize: 14, color: c.brandPrimary },
   sharedNote: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: c.brandTertiary, marginBottom: spacing.md },
   sharedText: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: c.onBrandTertiary },
   segment: { flexDirection: "row", backgroundColor: c.surfaceTertiary, borderRadius: radius.lg, padding: 4, marginTop: spacing.lg },

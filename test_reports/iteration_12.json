@@ -1,0 +1,33 @@
+{
+  "summary": "Retested the RevenueCat fixes in the Expo web preview at 375x667, frontend only. All requested items pass. (1) HIGH race is fixed. After a Test Store purchase, profile-plan showed 'Carnet Gourmand Pro' on 5 of 5 reloads after an earlier purchase, and again on 5 of 5 reloads after a fresh monthly purchase. A fresh TEST_ user who bought the annual plan got 3 of 3. import-quota-banner stayed hidden on every load, including 250ms sampling. The anonymous GET subscribers response (ent={}) still arrives after identify, but it no longer overwrites the Pro state. (2) MEDIUM logIn retry works. With identify aborted twice, binding succeeded on attempt 3 (attempts at t=0, 1.5s and 4.5s), and paywall-subscribe-button went from aria-disabled=true to enabled after about 5.4s. With every attempt aborted there were 5 attempts (0, 1.6, 4.6, 9.1, 15.1s); after that paywall-error shows 'Impossible de relier l'abonnement…' and the subscribe button stays disabled. (3) LOW: paywall-package-annual (y=398) is listed above monthly (y=480), and annual is pre-selected. (4) Import gating, with /api/import mocked by page.route so no real AI calls were made. A free user at 5 imports is sent to /paywall with no import call. When /api/usage fails, the screen shows 'Connexion impossible…' with no import call. At 4 imports the import API is called. A Pro user at 5 imports bypasses the gate. Manual entry opens /edit/new. (5) Regression: closing the paywall goes back. Restore as a Pro user goes back. Logout lands on /login, and RC logOut gives a new anonymous id. Logging in again with the token runs identify and shows Pro. Pro does not leak between users: TEST user 1 was Pro, and after logout TEST user 2 saw 'Formule gratuite' with the banner. The backend usage quota tests passed 7 of 7. No deprecated packages (expo-av, expo-barcode-scanner, expo-background-fetch) were found, and the app code does not call api.revenuecat.com.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Cold-load subscription state", "issue": "For about 100-200ms after a cold load, before Purchases.logIn resolves, a Pro user sees profile-plan 'Formule gratuite' and the paywall shows the subscribe button before switching to paywall-active. It is a short flicker, not persistent. Consider showing a loading state while userId is set and identityReady is false.", "testID": "profile-plan, paywall-subscribe-button", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Paywall (Pro user)", "issues": ["Package cards stay selectable (radio buttons) even though there is no subscribe button for an active subscriber"]},
+      {"screen": "Import", "issues": ["While submit fetches /api/usage (up to about 3s with 2 retries) there is no spinner, and the button can be tapped again. An earlier error message is not cleared before the gate check."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_usage_quota.py"],
+  "action_items": [
+    "LOW: src/revenuecat.tsx: reset retriesRef.current = 0 and setIdentityError(null) when userId changes or on logout. Otherwise, after one user's binding fails 4 times, the next user who signs in during the same session gets no retries and sees a stale paywall-error.",
+    "LOW: Disable paywall-restore-button until identityReady, so restorePurchases never runs under the $RCAnonymousID alias.",
+    "LOW: Treat !identityReady as loading for subscription UI (profile-plan, paywall body, import banner and gate). This avoids the short 'Formule gratuite' flicker. It also stops a Pro user who taps import before binding finishes from being sent to the paywall.",
+    "LOW: import.tsx submit: set a loading state and clear the old error before the usage fetchQuery gate."
+  ],
+  "critical_code_review_comments": [
+    "The retry backoff is linear (1500*n ms: 1.5, 3, 4.5, 6s), not exponential. This matches the requested spec.",
+    "The customer-info query is keyed by boundUserId and is enabled only after logIn, which fixes the iteration_11 race. The listener writes only to the bound key."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (7/7 usage tests)", "frontend": "100% of requested retest items"},
+  "seed_data_creation": "Created TEST_rc_free_01 and TEST_rc_free_02 users with sessions test_session_TEST_free_1, _1b and _2, plus test_session_TEST_rebind_t1 for user_test01 (used for the logout test). All were deleted by id afterwards. user_test01 ai_imports was reset to 0, and test_session_token_123 is intact.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Test Store monthly subscriptions last about 5 minutes and auto-renew lazily (user_test01 renewed: expires went from 21:11 to 21:16). So 'free' checks on user_test01 can flip back to Pro. For free-user tests, use a fresh TEST_ user, or block **/subscribers/identify* with page.route so the identity stays unbound. Mock **/api/import/** with page.route to test gating without AI calls. Logout deletes the session server-side, so use a throwaway TEST session for logout tests. ai_imports changed from 0 to 1 at some point during this run without any action from me (possibly another agent).",
+  "rca_of_issue": ""
+}

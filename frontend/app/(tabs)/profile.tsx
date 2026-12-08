@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
+import { useRouter } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
@@ -8,6 +9,7 @@ import { Recipe, api } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
+import { FREE_AI_IMPORTS, useSubscription } from "@/src/revenuecat";
 import { makeStyles, useTheme } from "@/src/theme";
 
 export default function Profile() {
@@ -19,6 +21,9 @@ export default function Profile() {
   const { data } = useQuery({ queryKey: ["recipes", "", "Tous"], queryFn: () => api<Recipe[]>("/recipes?") });
   const total = data?.length ?? 0;
   const favs = data?.filter((r) => r.favorite).length ?? 0;
+  const router = useRouter();
+  const sub = useSubscription();
+  const { data: usage } = useQuery({ queryKey: ["usage"], queryFn: () => api<{ ai_imports: number }>("/usage") });
 
   return (
     <ScrollView
@@ -53,6 +58,19 @@ export default function Profile() {
         </View>
       </View>
 
+      <Pressable testID="profile-subscription-card" onPress={() => router.push("/paywall")} style={styles.subCard}>
+        <Feather name={sub.isSubscribed ? "award" : "zap"} size={20} color={colors.brandPrimary} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.subTitle} testID="profile-plan">{sub.statusLoading ? "Abonnement…" : sub.isSubscribed ? "Carnet Gourmand Pro" : "Formule gratuite"}</Text>
+          <Text style={styles.email}>
+            {sub.isSubscribed
+              ? "Imports illimités"
+              : `${Math.min(usage?.ai_imports ?? 0, FREE_AI_IMPORTS)} / ${FREE_AI_IMPORTS} imports gratuits utilisés`}
+          </Text>
+        </View>
+        <Text style={styles.subLink}>{sub.isSubscribed ? "Gérer" : "Passer à Pro"}</Text>
+      </Pressable>
+
       <Pressable testID="profile-logout-button" onPress={logout} style={({ pressed }) => [styles.logout, pressed && { opacity: 0.7 }]}>
         <Feather name="log-out" size={18} color={colors.error} />
         <Text style={styles.logoutText}>Se déconnecter</Text>
@@ -74,6 +92,9 @@ const useStyles = makeStyles((c) => ({
   statDivider: { width: 1, backgroundColor: c.divider, marginRight: spacing.xl },
   statValue: { fontFamily: fonts.displayBold, fontSize: 44, color: c.brandPrimary },
   statLabel: { fontFamily: fonts.medium, fontSize: 14, color: c.muted },
-  logout: { marginTop: spacing.xxl, height: 52, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
+  logout: { marginTop: spacing.xl, height: 52, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
   logoutText: { fontFamily: fonts.bold, fontSize: 15, color: c.error },
+  subCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.xl, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: c.brandTertiary },
+  subTitle: { fontFamily: fonts.bold, fontSize: 16, color: c.onSurface },
+  subLink: { fontFamily: fonts.bold, fontSize: 14, color: c.brandPrimary },
 }));
