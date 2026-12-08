@@ -7,7 +7,7 @@ Changes go through connectors__revenuecat_setup and connectors__revenuecat_produ
 - entitlement_lookup_key: pro
 - offering_lookup_key: default
 - Packages (package -> product_id, price):
-  - $rc_monthly -> prod2fa1c73fa6 ($9.99 / P1M, trial: none)
-  - $rc_annual  -> prodf333402854 ($79.99 / P1Y, trial: none)
+  - $rc_monthly -> prod2fa1c73fa6 (2.99 EUR / P1M, trial: P1W)
+  - $rc_annual  -> prodf333402854 (24.99 EUR / P1Y, trial: P1W)
 - Dashboard: https://app.revenuecat.com/projects/proj9659c877
 - Gating (client-side): free plan = 5 AI imports (url/text/photo); manual entry always free. Paywall at /paywall.

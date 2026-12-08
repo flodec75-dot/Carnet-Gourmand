@@ -29,8 +29,26 @@ export type Recipe = {
   ingredients: Ingredient[];
   steps: string[];
   favorite: boolean;
+  notes: string;
   created_at: string;
 };
+export type ShoppingItem = {
+  item_id: string;
+  name: string;
+  quantity: number | null;
+  unit: string;
+  recipe_id: string | null;
+  recipe_title: string | null;
+  checked: boolean;
+};
+export type PlanEntry = { entry_id: string; date: string; meal: "midi" | "soir"; recipe_id: string; recipe_title: string; image_url: string | null };
+
+/** Local date as YYYY-MM-DD (no timezone shift). */
+export const isoDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+export const startOfWeek = (d: Date) => addDays(d, -((d.getDay() + 6) % 7));
+export const dayLabel = (d: Date) => d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" });
 export type User = { user_id: string; email: string; name?: string; picture?: string };
 
 export const CATEGORIES = ["Apéritif", "Entrée", "Plat", "Dessert", "Boisson", "Petit-déjeuner", "Autre"];

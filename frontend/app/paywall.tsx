@@ -13,9 +13,13 @@ import { makeStyles, useTheme } from "@/src/theme";
 
 const PERKS = [
   { icon: "zap", text: "Imports illimités par lien, texte ou photo" },
+  { icon: "shopping-cart", text: "Liste de courses depuis vos recettes et votre semaine" },
   { icon: "share-2", text: "Recettes Instagram, Facebook et sites web" },
-  { icon: "book-open", text: "Toutes vos recettes dans un seul carnet" },
 ] as const;
+
+/** Free trial on iOS (introPrice at 0) or Android (free phase in the default offer). */
+const hasTrial = (pkg: PurchasesPackage) =>
+  pkg.product.introPrice?.price === 0 || !!(pkg.product as any).defaultOption?.freePhase;
 
 export default function Paywall() {
   const insets = useSafeAreaInsets();
@@ -120,7 +124,7 @@ export default function Paywall() {
                 <View style={[styles.radio, active && styles.radioActive]}>{active && <View style={styles.radioDot} />}</View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.pkgTitle}>{annual ? "Annuel" : pkg.packageType === "MONTHLY" ? "Mensuel" : pkg.product.title}</Text>
-                  <Text style={styles.pkgSub}>{annual ? "Le meilleur prix" : "Sans engagement"}</Text>
+                  <Text style={styles.pkgSub}>{hasTrial(pkg) ? "7 jours gratuits, puis " : ""}{annual ? "le meilleur prix" : "sans engagement"}</Text>
                 </View>
                 <Text style={styles.pkgPrice}>
                   {pkg.product.priceString}
@@ -140,7 +144,7 @@ export default function Paywall() {
             disabled={!chosen || !sub.identityReady || sub.isPurchasing}
             style={[styles.primary, (!chosen || !sub.identityReady) && { opacity: 0.5 }]}
           >
-            {sub.isPurchasing ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>S’abonner</Text>}
+            {sub.isPurchasing ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>{chosen && hasTrial(chosen) ? "Essayer gratuitement 7 jours" : "S’abonner"}</Text>}
           </Pressable>
         )}
         <Pressable testID="paywall-restore-button" onPress={onRestore} disabled={sub.isRestoring || !sub.identityReady} style={[styles.restore, !sub.identityReady && { opacity: 0.5 }]}>

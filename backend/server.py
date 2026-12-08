@@ -40,6 +40,8 @@ logger = logging.getLogger(__name__)
 
 INDEXES: dict[str, list[IndexModel]] = {
     "users": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
+    "shopping": [IndexModel([("user_id", ASCENDING), ("created_at", ASCENDING)], name="user_created")],
+    "meal_plan": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date")],
     "user_sessions": [
         IndexModel([("session_token", ASCENDING)], name="session_token", unique=True),
         IndexModel([("user_id", ASCENDING)], name="user_id"),
@@ -104,11 +106,13 @@ class Recipe(BaseModel):
     ingredients: List[Ingredient] = []
     steps: List[str] = []
     favorite: bool = False
+    notes: str = ""
     created_at: str
 
 
 class RecipeUpdate(BaseModel):
     title: Optional[str] = Field(None, max_length=200)
+    notes: Optional[str] = Field(None, max_length=5000)
     description: Optional[str] = Field(None, max_length=1000)
     category: Optional[str] = None
     favorite: Optional[bool] = None
@@ -553,6 +557,214 @@ async def download_file(path: str, request: Request, auth: Optional[str] = None)
         raise HTTPException(502, "Image indisponible")
     return Response(content=data, media_type=record.get("content_type", ctype),
                     headers={"Cache-Control": "private, max-age=31536000, immutable"})
+
+
+# ---------- Shopping list ----------
+class ShoppingItem(BaseModel):
+    item_id: str
+    user_id: str
+    name: str
+    quantity: Optional[float] = None
+    unit: str = ""
+    recipe_id: Optional[str] = None
+    recipe_title: Optional[str] = None
+    checked: bool = False
+    created_at: str
+
+
+class ShoppingIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+
+
+class ShoppingPatch(BaseModel):
+    checked: bool
+
+
+class FromRecipeIn(BaseModel):
+    servings: Optional[int] = Field(None, ge=1, le=100)
+
+
+class FromPlanIn(BaseModel):
+    start: str
+    days: int = Field(7, ge=1, le=31)
+
+
+async def add_ingredients(user: dict, recipe: dict, factor: float) -> int:
+    added = 0
+    for ing in recipe.get("ingredients", []):
+        name = (ing.get("name") or "").strip()
+        if not name:
+            continue
+        unit = (ing.get("unit") or "").strip()
+        qty = ing.get("quantity")
+        qty = round(qty * factor, 2) if isinstance(qty, (int, float)) else None
+        existing = await db.shopping.find_one(
+            {"user_id": user["user_id"], "checked": False, "unit": unit,
+             "name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}},
+            {"_id": 0},
+        )
+        if existing and (qty is not None) == (existing.get("quantity") is not None):
+            new_qty = round(existing["quantity"] + qty, 2) if qty is not None else None
+            await db.shopping.update_one({"item_id": existing["item_id"]}, {"$set": {"quantity": new_qty}})
+        else:
+            item = ShoppingItem(
+                item_id=f"shp_{uuid.uuid4().hex[:12]}", user_id=user["user_id"], name=name, quantity=qty, unit=unit,
+                recipe_id=recipe["recipe_id"], recipe_title=recipe.get("title"),
+                created_at=datetime.now(timezone.utc).isoformat(),
+            )
+            await db.shopping.insert_one(item.model_dump())
+        added += 1
+    return added
+
+
+@api.get("/shopping")
+async def list_shopping(request: Request):
+    user = await current_user(request)
+    docs = await db.shopping.find({"user_id": user["user_id"]}, {"_id": 0}).sort("created_at", 1).to_list(1000)
+    return [ShoppingItem(**d).model_dump() for d in docs]
+
+
+@api.post("/shopping")
+async def add_shopping(body: ShoppingIn, request: Request):
+    user = await current_user(request)
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(400, "Article vide")
+    item = ShoppingItem(item_id=f"shp_{uuid.uuid4().hex[:12]}", user_id=user["user_id"], name=name,
+                        created_at=datetime.now(timezone.utc).isoformat())
+    await db.shopping.insert_one(item.model_dump())
+    return item.model_dump()
+
+
+@api.post("/shopping/from-recipe/{recipe_id}")
+async def shopping_from_recipe(recipe_id: str, body: FromRecipeIn, request: Request):
+    user = await current_user(request)
+    recipe = await get_owned(recipe_id, user)
+    factor = (body.servings or recipe.get("servings") or 1) / (recipe.get("servings") or 1)
+    return {"added": await add_ingredients(user, recipe, factor)}
+
+
+@api.post("/shopping/from-plan")
+async def shopping_from_plan(body: FromPlanIn, request: Request):
+    user = await current_user(request)
+    try:
+        start = datetime.strptime(body.start, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(400, "Date invalide")
+    end = (start + timedelta(days=body.days - 1)).isoformat()
+    entries = await db.meal_plan.find(
+        {"user_id": user["user_id"], "date": {"$gte": start.isoformat(), "$lte": end}}, {"_id": 0}
+    ).to_list(500)
+    added = 0
+    planned = 0
+    for e in entries:
+        recipe = await db.recipes.find_one({"recipe_id": e["recipe_id"], "user_id": user["user_id"]}, {"_id": 0})
+        if recipe:
+            planned += 1
+            added += await add_ingredients(user, recipe, 1.0)
+    return {"added": added, "recipes": planned}
+
+
+@api.patch("/shopping/{item_id}")
+async def patch_shopping(item_id: str, body: ShoppingPatch, request: Request):
+    user = await current_user(request)
+    res = await db.shopping.find_one_and_update(
+        {"item_id": item_id, "user_id": user["user_id"]}, {"$set": {"checked": body.checked}},
+        projection={"_id": 0}, return_document=True,
+    )
+    if not res:
+        raise HTTPException(404, "Article introuvable")
+    return ShoppingItem(**res).model_dump()
+
+
+@api.delete("/shopping/{item_id}")
+async def delete_shopping(item_id: str, request: Request):
+    user = await current_user(request)
+    res = await db.shopping.delete_one({"item_id": item_id, "user_id": user["user_id"]})
+    if not res.deleted_count:
+        raise HTTPException(404, "Article introuvable")
+    return {"ok": True}
+
+
+@api.post("/shopping/clear-checked")
+async def clear_checked(request: Request):
+    user = await current_user(request)
+    res = await db.shopping.delete_many({"user_id": user["user_id"], "checked": True})
+    return {"deleted": res.deleted_count}
+
+
+# ---------- Meal plan ----------
+MEALS = ("midi", "soir")
+
+
+class PlanEntry(BaseModel):
+    entry_id: str
+    user_id: str
+    date: str
+    meal: str
+    recipe_id: str
+    recipe_title: str
+    image_url: Optional[str] = None
+    created_at: str
+
+
+class PlanIn(BaseModel):
+    date: str
+    meal: str
+    recipe_id: str
+
+
+@api.get("/plan")
+async def list_plan(request: Request, start: str, days: int = 7):
+    user = await current_user(request)
+    try:
+        s = datetime.strptime(start, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(400, "Date invalide")
+    days = max(1, min(days, 31))
+    end = (s + timedelta(days=days - 1)).isoformat()
+    docs = await db.meal_plan.find(
+        {"user_id": user["user_id"], "date": {"$gte": s.isoformat(), "$lte": end}}, {"_id": 0}
+    ).sort("created_at", 1).to_list(500)
+    # Keep title/photo in sync with the recipe.
+    ids = list({d["recipe_id"] for d in docs})
+    recipes = {r["recipe_id"]: r async for r in db.recipes.find({"recipe_id": {"$in": ids}, "user_id": user["user_id"]}, {"_id": 0, "recipe_id": 1, "title": 1, "image_url": 1})}
+    out = []
+    for d in docs:
+        r = recipes.get(d["recipe_id"])
+        if not r:
+            continue
+        d["recipe_title"], d["image_url"] = r["title"], r.get("image_url")
+        out.append(PlanEntry(**d).model_dump())
+    return out
+
+
+@api.post("/plan")
+async def add_plan(body: PlanIn, request: Request):
+    user = await current_user(request)
+    if body.meal not in MEALS:
+        raise HTTPException(400, "Repas inconnu")
+    try:
+        datetime.strptime(body.date, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(400, "Date invalide")
+    recipe = await get_owned(body.recipe_id, user)
+    entry = PlanEntry(
+        entry_id=f"pln_{uuid.uuid4().hex[:12]}", user_id=user["user_id"], date=body.date, meal=body.meal,
+        recipe_id=recipe["recipe_id"], recipe_title=recipe["title"], image_url=recipe.get("image_url"),
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+    await db.meal_plan.insert_one(entry.model_dump())
+    return entry.model_dump()
+
+
+@api.delete("/plan/{entry_id}")
+async def delete_plan(entry_id: str, request: Request):
+    user = await current_user(request)
+    res = await db.meal_plan.delete_one({"entry_id": entry_id, "user_id": user["user_id"]})
+    if not res.deleted_count:
+        raise HTTPException(404, "Entrée introuvable")
+    return {"ok": True}
 
 
 app.include_router(api)

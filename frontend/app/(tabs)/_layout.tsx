@@ -21,9 +21,13 @@ export default function TabsLayout() {
           <NativeTabs.Trigger.Icon sf="plus.circle.fill" />
           <NativeTabs.Trigger.Label>Importer</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="profile">
-          <NativeTabs.Trigger.Icon sf="person.fill" />
-          <NativeTabs.Trigger.Label>Profil</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger name="plan">
+          <NativeTabs.Trigger.Icon sf="calendar" />
+          <NativeTabs.Trigger.Label>Planning</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="shopping">
+          <NativeTabs.Trigger.Icon sf="cart.fill" />
+          <NativeTabs.Trigger.Label>Courses</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
     );
@@ -61,11 +65,19 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="profile"
+        name="plan"
         options={{
-          title: "Profil",
-          tabBarButtonTestID: "tab-profile",
-          tabBarIcon: ({ color, size }) => <Feather name="user" color={color} size={size} />,
+          title: "Planning",
+          tabBarButtonTestID: "tab-plan",
+          tabBarIcon: ({ color, size }) => <Feather name="calendar" color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="shopping"
+        options={{
+          title: "Courses",
+          tabBarButtonTestID: "tab-shopping",
+          tabBarIcon: ({ color, size }) => <Feather name="shopping-cart" color={color} size={size} />,
         }}
       />
     </Tabs>

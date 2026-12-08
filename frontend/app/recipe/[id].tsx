@@ -3,12 +3,15 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
 import { CATEGORIES, Recipe, api, formatMinutes, formatQty, recipeImageSource, uploadRecipePhoto } from "@/src/api";
 import { PhotoSheet } from "@/src/components/photo-sheet";
+import { PlanSheet } from "@/src/components/plan-sheet";
+import { useSubscription } from "@/src/revenuecat";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -23,6 +26,10 @@ export default function RecipeDetail() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [notesDraft, setNotesDraft] = useState<string | null>(null);
+  const sub = useSubscription();
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   const { data: recipe, isLoading, isError, refetch } = useQuery({
@@ -53,6 +60,15 @@ export default function RecipeDetail() {
       setPhotoOpen(false);
       setActionError(e.message || "L'envoi de la photo a échoué.");
     },
+  });
+
+  const shopping = useMutation({
+    mutationFn: (s: number) => api<{ added: number }>(`/shopping/from-recipe/${id}`, { method: "POST", body: { servings: s } }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["shopping"] });
+      setNotice(`${r.added} ingrédient${r.added > 1 ? "s" : ""} ajouté${r.added > 1 ? "s" : ""} à vos courses.`);
+    },
+    onError: (e: Error) => setActionError(e.message || "Impossible d'ajouter aux courses."),
   });
 
   const remove = useMutation({
@@ -87,6 +103,12 @@ export default function RecipeDetail() {
 
   const current = servings ?? recipe.servings;
   const factor = current / (recipe.servings || 1);
+  const onShopping = () => {
+    setNotice(null);
+    if (sub.statusLoading) return setNotice("Vérification de votre abonnement… réessayez dans un instant.");
+    if (!sub.isSubscribed) return router.push("/paywall");
+    shopping.mutate(current);
+  };
   const meta = [
     { icon: "clock" as const, label: "Préparation", value: formatMinutes(recipe.prep_time) },
     { icon: "thermometer" as const, label: "Cuisson", value: formatMinutes(recipe.cook_time) },
@@ -94,7 +116,7 @@ export default function RecipeDetail() {
 
   return (
     <View style={styles.root} testID="recipe-detail-screen">
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
+      <KeyboardAwareScrollView bottomOffset={120} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 140 }}>
         <View style={styles.hero}>
           <Image source={recipeImageSource(recipe.image_url)} style={StyleFill} contentFit="cover" transition={300} />
           <LinearGradient colors={["rgba(28,27,26,0.35)", "transparent", colors.surfaceInverse]} locations={[0, 0.35, 1]} style={StyleFill} />
@@ -203,6 +225,27 @@ export default function RecipeDetail() {
             </View>
           ))}
 
+          <Text style={[styles.sectionTitle, { marginTop: spacing.xxl }]}>Mes notes</Text>
+          <TextInput
+            testID="recipe-notes-input"
+            value={notesDraft ?? recipe.notes ?? ""}
+            onChangeText={setNotesDraft}
+            multiline
+            placeholder="Astuces, variantes, temps de four chez vous…"
+            placeholderTextColor={colors.muted}
+            style={styles.notes}
+          />
+          {notesDraft !== null && notesDraft !== (recipe.notes ?? "") && (
+            <Pressable
+              testID="recipe-notes-save"
+              onPress={() => update.mutate({ notes: notesDraft }, { onSuccess: () => setNotesDraft(null) })}
+              disabled={update.isPending}
+              style={styles.notesSave}
+            >
+              {update.isPending ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.smallBtnText}>Enregistrer la note</Text>}
+            </Pressable>
+          )}
+
           {recipe.source_url && (
             <Pressable testID="recipe-source-link" style={styles.sourceRow} onPress={() => Linking.openURL(recipe.source_url!)}>
               <Feather name="external-link" size={16} color={colors.muted} />
@@ -217,19 +260,42 @@ export default function RecipeDetail() {
             <Text style={styles.deleteText}>Supprimer la recette</Text>
           </Pressable>
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.md }]}>
-        <Pressable
-          testID="recipe-cook-button"
-          disabled={!recipe.steps.length}
-          onPress={() => router.push({ pathname: "/cook/[id]", params: { id: recipe.recipe_id, servings: String(current) } })}
-          style={({ pressed }) => [styles.cookBtn, pressed && { opacity: 0.85 }]}
-        >
-          <Feather name="play" size={18} color={colors.onBrandPrimary} />
-          <Text style={styles.cookText}>Cuisiner</Text>
-        </Pressable>
+        {notice && (
+          <Text style={styles.notice} testID="recipe-notice" numberOfLines={2}>
+            {notice}
+          </Text>
+        )}
+        <View style={styles.bottomRow}>
+          <Pressable testID="recipe-plan-button" onPress={() => { setNotice(null); setPlanOpen(true); }} style={styles.sideBtn}>
+            <Feather name="calendar" size={20} color={colors.onSurface} />
+          </Pressable>
+          <Pressable testID="recipe-shopping-button" onPress={onShopping} disabled={shopping.isPending} style={styles.sideBtn}>
+            {shopping.isPending ? <ActivityIndicator color={colors.brandPrimary} /> : <Feather name="shopping-cart" size={20} color={colors.onSurface} />}
+          </Pressable>
+          <Pressable
+            testID="recipe-cook-button"
+            disabled={!recipe.steps.length}
+            onPress={() => router.push({ pathname: "/cook/[id]", params: { id: recipe.recipe_id, servings: String(current) } })}
+            style={({ pressed }) => [styles.cookBtn, { flex: 1 }, pressed && { opacity: 0.85 }]}
+          >
+            <Feather name="play" size={18} color={colors.onBrandPrimary} />
+            <Text style={styles.cookText}>Cuisiner</Text>
+          </Pressable>
+        </View>
       </View>
+
+      <PlanSheet
+        visible={planOpen}
+        recipeId={recipe.recipe_id}
+        onClose={() => setPlanOpen(false)}
+        onDone={(msg) => {
+          setPlanOpen(false);
+          setNotice(msg);
+        }}
+      />
 
       <PhotoSheet visible={photoOpen} uploading={photo.isPending} onClose={() => setPhotoOpen(false)} onPicked={(a) => photo.mutate(a)} />
 
@@ -295,6 +361,11 @@ const useStyles = makeStyles((c) => ({
   bottomBar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.xl, paddingTop: spacing.md, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.divider },
   cookBtn: { height: 56, borderRadius: radius.lg, backgroundColor: c.brandPrimary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
   cookText: { fontFamily: fonts.bold, fontSize: 16, color: c.onBrandPrimary },
+  bottomRow: { flexDirection: "row", gap: spacing.sm },
+  sideBtn: { width: 56, height: 56, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceSecondary },
+  notice: { fontFamily: fonts.medium, fontSize: 14, color: c.onSurface, marginBottom: spacing.sm },
+  notes: { minHeight: 96, marginTop: spacing.md, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary, fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: c.onSurface, textAlignVertical: "top" },
+  notesSave: { marginTop: spacing.sm, height: 44, borderRadius: radius.lg, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: c.muted },
   smallBtn: { marginTop: spacing.lg, height: 44, paddingHorizontal: spacing.xl, borderRadius: radius.lg, backgroundColor: c.brandPrimary, justifyContent: "center" },
   smallBtnText: { fontFamily: fonts.bold, color: c.onBrandPrimary },

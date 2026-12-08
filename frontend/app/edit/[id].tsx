@@ -43,6 +43,7 @@ const EMPTY_RECIPE: Recipe = {
   ingredients: [{ quantity: null, unit: "", name: "" }],
   steps: [""],
   favorite: false,
+  notes: "",
   created_at: "",
 };
 

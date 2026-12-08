@@ -8,13 +8,11 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { Recipe, api } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { fonts, radius, spacing } from "@/src/fonts";
-import { usesNativeTabs } from "@/src/navigation";
 import { FREE_AI_IMPORTS, useSubscription } from "@/src/revenuecat";
 import { makeStyles, useTheme } from "@/src/theme";
 
 export default function Profile() {
   const insets = useSafeAreaInsets();
-  const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const { user, logout } = useAuth();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -28,9 +26,12 @@ export default function Profile() {
   return (
     <ScrollView
       style={styles.root}
-      contentContainerStyle={{ paddingTop: insets.top + spacing.lg, paddingBottom: bottomChrome + spacing.xl, paddingHorizontal: spacing.xl }}
+      contentContainerStyle={{ paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.xl, paddingHorizontal: spacing.xl }}
       testID="profile-screen"
     >
+      <Pressable testID="profile-back-button" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={styles.back} hitSlop={6}>
+        <Feather name="arrow-left" size={22} color={colors.onSurface} />
+      </Pressable>
       <Text style={styles.title}>Profil</Text>
       <View style={styles.userRow}>
         {user?.picture ? (
@@ -81,6 +82,7 @@ export default function Profile() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
+  back: { width: 44, height: 44, justifyContent: "center", marginLeft: -spacing.xs },
   title: { fontFamily: fonts.displayBold, fontSize: 40, color: c.onSurface },
   userRow: { flexDirection: "row", alignItems: "center", gap: spacing.lg, marginTop: spacing.xl },
   avatar: { width: 64, height: 64, borderRadius: 32 },

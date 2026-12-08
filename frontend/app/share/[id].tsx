@@ -20,7 +20,7 @@ export default function ShareRecipe() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useStyles();
-  const cardRef = useRef<View>(null);
+  const cardRef = useRef<any>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const { data: recipe } = useQuery({ queryKey: ["recipe", id], queryFn: () => api<Recipe>(`/recipes/${id}`) });

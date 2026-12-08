@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
 import { CATEGORIES, Recipe, api, formatMinutes, recipeImageSource } from "@/src/api";
+import { useAuth } from "@/src/auth";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -20,6 +21,7 @@ export default function Library() {
   const insets = useSafeAreaInsets();
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const router = useRouter();
+  const { user } = useAuth();
   const { colors } = useTheme();
   const styles = useStyles();
   const [q, setQ] = useState("");
@@ -65,7 +67,16 @@ export default function Library() {
   return (
     <View style={styles.root} testID="library-screen">
       <View style={[styles.header, { paddingTop: insets.top + spacing.lg }]}>
-        <Text style={styles.title}>Mes Recettes</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>Mes Recettes</Text>
+          <Pressable testID="library-profile-button" onPress={() => router.push("/profile")} style={styles.avatarBtn} hitSlop={6}>
+            {user?.picture ? (
+              <Image source={{ uri: user.picture }} style={styles.avatar} />
+            ) : (
+              <Feather name="user" size={20} color={colors.onBrandTertiary} />
+            )}
+          </Pressable>
+        </View>
         <View style={styles.search}>
           <Feather name="search" size={18} color={colors.muted} />
           <TextInput
@@ -125,7 +136,7 @@ export default function Library() {
           columnWrapperStyle={styles.column}
           contentContainerStyle={[styles.list, { paddingBottom: bottomChrome + spacing.xl }]}
           keyboardDismissMode="on-drag"
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.brandPrimary} />}
+          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={colors.brandPrimary} />}
           ListEmptyComponent={
             <View style={styles.empty} testID="library-empty">
               <Image source={{ uri: EMPTY_IMG }} style={styles.emptyImg} contentFit="cover" />
@@ -153,6 +164,9 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { backgroundColor: c.surface, paddingHorizontal: spacing.xl, borderBottomWidth: 1, borderBottomColor: c.divider },
   title: { fontFamily: fonts.displayBold, fontSize: 40, color: c.onSurface },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  avatarBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  avatar: { width: 44, height: 44 },
   search: {
     marginTop: spacing.md,
     height: 44,

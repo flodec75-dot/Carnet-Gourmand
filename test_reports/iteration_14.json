@@ -1,0 +1,36 @@
+{
+  "summary": "Iteration 14: tested notes, shopping list, meal plan (backend and UI), the move of Profile to /profile, Pro gating and the paywall. Backend: 12 of 13 pytest checks pass. The one failure is minor: POST /api/shopping/from-plan counts plan entries whose recipe was deleted. UI: every requested flow works for a free TEST_ user and for user_test01 after a Test Store purchase. That covers the tabs, profile navigation, the locked Courses screen and paywall redirects, the plan picker and plan entries, plan-to-shopping, recipe-to-shopping with scaled quantities, merging of duplicate items, toggle/clear/remove, notes that persist after reload, and the plan sheet. Main defect: the paywall still shows $79.99 /an and $9.99 /mois with no trial, because the Test Store products (pro.monthly / pro.annual) were never updated to 2.99 EUR / 24.99 EUR with a P1W trial. Import, edit, share and cook mode still open. No deprecated Expo packages or SafeAreaView issues found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/shopping/from-plan", "issue": "Returns 'recipes': len(entries), which includes meal_plan entries whose recipe was deleted (these are hidden from GET /api/plan). If a week only holds deleted recipes, the response is {added:0, recipes:1} and the UI shows '0 ingrédients ajoutés' instead of 'Aucun repas planifié cette semaine.'. Fix: count only entries whose recipe still exists, or remove meal_plan entries in DELETE /api/recipes/{id}. Reference: /app/backend/server.py:653-661, 490-498"},
+      {"endpoint": "DB indexes", "issue": "No indexes on the new 'shopping' (user_id, checked, name, unit) and 'meal_plan' (user_id, date) collections. INDEXES only covers users, user_sessions and recipes. Reference: /app/backend/server.py:41-52"}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Paywall prices/trial", "issue": "The Test Store offering returns pro.monthly at 999 USD cents ($9.99 /mois) and pro.annual at $79.99 /an, with trial:null and intro_price:null. So the paywall shows neither 2,99 € / 24,99 € nor '7 jours gratuits', and the button says 'S’abonner'. The App Store / Play products in memory/revenuecat.md (prod2fa1c73fa6 / prodf333402854) were updated, but the Test Store products were not. This is a provisioning issue, not a code issue.", "testID": "paywall-package-monthly, paywall-package-annual, paywall-subscribe-button", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_shopping_plan_notes.py", "/app/test_reports/pytest/pytest_it14.xml"],
+  "action_items": [
+    "Update the Test Store products (pro.monthly / pro.annual) with connectors__revenuecat_products: 2.99 EUR / P1M and 24.99 EUR / P1Y, each with a P1W free trial. Then retest the paywall price text and the trial button.",
+    "After the Test Store trial is set, check that hasTrial() in paywall.tsx:21-22 detects it in web/Test Store mode. It currently looks for product.introPrice.price===0 or defaultOption.freePhase, and the web SDK may expose the trial differently. Log pkg.product to confirm.",
+    "from-plan: do not count orphan entries, or cascade-delete meal_plan entries when a recipe is deleted.",
+    "Add Mongo indexes for shopping and meal_plan."
+  ],
+  "critical_code_review_comments": [
+    "Shopping and from-plan endpoints have no server-side Pro check. This is acceptable under the client-side RevenueCat gating policy (no is_pro in the backend), but any authed user can call them directly.",
+    "add_ingredients merges into an existing unchecked row but keeps that row's recipe_id and recipe_title. Merged quantities are then grouped under the first recipe only. Acceptable, but worth knowing.",
+    "recipe/[id].tsx and plan.tsx send the user to /paywall when !sub.isSubscribed, without checking sub.isLoading. A Pro user who taps right after the screen loads could be sent to the paywall by mistake."
+  ],
+  "updated_files": ["/app/backend/tests/test_shopping_plan_notes.py (new)"],
+  "success_rate": {"backend": "92% (12/13)", "frontend": "95% (all flows work; paywall price and trial content wrong because of Test Store provisioning)"},
+  "seed_data_creation": "Created a TEST_it14_other user and TEST_it14 recipes, shopping items and plan entries in pytest, removed by id in teardown. Seeded TEST_rc13 free users with seed_rc_free_users.py and removed them afterwards. Everything was cleaned up: user_test01 has 0 shopping items, 0 plan entries and no notes. user_test01 now holds a Test Store monthly subscription bought in this run.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Web: localStorage auth_token=JSON.stringify('test_session_token_123'). user_test01 is Pro (Test Store monthly). The Test Store checkout modal shows 'Test valid purchase'. RC fetches offerings with an anonymous ID before POST identify, but the entitlement sticks to user_test01 across fresh loads. Run test_shopping_plan_notes.py for backend regression."
+}

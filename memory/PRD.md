@@ -36,6 +36,11 @@ User choices: import via link, pasted text, screenshot/photo; servings adjuster,
 - RevenueCat (proj9659c877) entitlement pro, $rc_monthly 9.99 / $rc_annual 79.99; src/revenuecat.tsx, /paywall, quota banner on Import, plan card on Profile
 - Free plan: 5 AI imports (counter users.ai_imports via GET /api/usage, client-side gating); manual entry free
 
+## Pro features (2026-12-09)
+- Prices 2.99€/mois, 24.99€/an, 7-day trial (RevenueCat products upsert)
+- Notes per recipe (Recipe.notes), Meal plan tab (/api/plan, midi/soir, week view, picker), Shopping tab (Pro-only; /api/shopping, from-recipe scaled, from-plan, merge same name+unit, clear checked)
+- Tabs: Recettes, Importer, Planning, Courses; Profile moved to /profile (avatar in library header)
+
 ## Backlog
 - P1: edit recipe text/ingredients manually; store uploaded photo as recipe image (object storage)
 - P1: share-sheet import from Instagram/Facebook apps (needs native build)
