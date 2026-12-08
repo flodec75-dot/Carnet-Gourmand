@@ -44,6 +44,7 @@ export default function Profile() {
         <View style={{ flex: 1 }}>
           <Text style={styles.name} testID="profile-name">{user?.name || "Gourmand"}</Text>
           <Text style={styles.email} testID="profile-email">{user?.email}</Text>
+          <Text style={styles.userId} selectable testID="profile-user-id">ID : {user?.user_id}</Text>
         </View>
       </View>
 
@@ -89,6 +90,7 @@ const useStyles = makeStyles((c) => ({
   avatarFallback: { backgroundColor: c.brandTertiary, alignItems: "center", justifyContent: "center" },
   name: { fontFamily: fonts.display, fontSize: 26, color: c.onSurface },
   email: { fontFamily: fonts.body, fontSize: 14, color: c.muted },
+  userId: { fontFamily: fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
   stats: { flexDirection: "row", marginTop: spacing.xl, paddingVertical: spacing.xl, borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.divider },
   stat: { flex: 1, alignItems: "flex-start" },
   statDivider: { width: 1, backgroundColor: c.divider, marginRight: spacing.xl },
