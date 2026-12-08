@@ -1,0 +1,38 @@
+{
+  "summary": "Tested recipe own-photo upload + authenticated file download (backend + Expo web UI), shareable recipe card (web), code-reviewed share-intent, and ran regressions. Backend: new tests/test_recipe_photo.py 14/14 pass; full suite 79/79 pass after 1 fix. Found and fixed a 500 in POST /api/recipes (and PATCH) when an ingredient omits 'unit'. Frontend: photo-sheet (take/pick/cancel), web file pick -> photo-uploading -> hero + library card + share card all show the stored photo via ?auth=; invalid image shows 'Image illisible' error; share-screen card has photo/title/servings/time/steps/ingredients/'Carnet Gourmand'; on web only share-text-button shows, copies to clipboard -> share-message; share-close returns to detail. Regression: library, edit screen, import tab (3 modes, import-manual-button -> 'Nouvelle recette') OK; no import-shared-note on web; no page errors. Share-intent code looks correct (not tested at runtime: it only works in a native build). Deprecated packages detected: none.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/recipes, PATCH /api/recipes/{id}", "issue": "FIXED: clean_changes used i['unit'] but model_dump(exclude_unset=True) drops an unset nested 'unit', so an ingredient without 'unit' caused KeyError -> 500. Now uses (i.get('unit') or '')."},
+      {"endpoint": "DELETE /api/recipes/{id}, POST /api/recipes/{id}/photo", "issue": "Replacing a photo or deleting a recipe leaves the old db.files record with is_deleted=false. The orphaned photo can still be downloaded via /api/files/<path>, and its storage object is never released."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "share/[id] (web)", "issues": ["When navigator.share exists and succeeds, no confirmation message is set (share-message only appears for the clipboard path or on error). Minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_recipe_photo.py", "/app/test_reports/pytest/pytest_photo.xml", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "On photo replace and on recipe delete, soft-delete the previous db.files record (is_deleted=true) so the old photo is no longer served",
+    "Optional: show a success message after navigator.share resolves on web",
+    "Verify share intent (Instagram/Facebook/browser -> Import prefill + import-shared-note) and native photo display (headers on Image source) in a native/dev build: neither can be tested in Expo Go or the web preview"
+  ],
+  "critical_code_review_comments": [
+    "toSharedPayload: image file -> photo, webUrl -> url, short text with a link (< link+80 chars) -> url, otherwise text. Logic is correct.",
+    "_layout: ShareIntentProvider disabled when Platform.OS==='web' or hostUri is set (Expo Go/dev). The Gate navigates to /import when hasShareIntent and segments[1] !== 'import'. The import screen consumes the intent and calls resetShareIntent. Correct.",
+    "+native-intent redirects the share-extension deep link (dataUrl=<scheme>ShareKey) to /import, with a try/catch fallback. OK. Android intent filters are text/* and image/* only.",
+    "The ?auth=<session token> query param puts the bearer token in image URLs (proxy/CDN logs, browser history). This is an accepted web tradeoff, but consider a short-lived signed file token.",
+    "to_jpeg caps the longest side at 1600 px, quality 82, with EXIF orientation applied; a 15 MB cap returns 413; storage errors map to 502 with a 402 credits message. Good."
+  ],
+  "updated_files": ["/app/backend/server.py (clean_changes unit KeyError fix)", "/app/backend/tests/test_recipe_photo.py (new)"],
+  "success_rate": {"backend": "100% (79/79 after fix)", "frontend": "100% of tested web flows"},
+  "seed_data_creation": "Created recipe TEST_UI photo tarte (rec_1e43838c2ded) for UI tests; deleted afterwards. The pytest fixtures create and delete their own TEST_ recipe and a temporary TEST_ user and session. The photo file records from tests stay in db.files (there is no delete route).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Env var is EXPO_PUBLIC_BACKEND_URL in frontend/.env. Web auth: localStorage auth_token=JSON.stringify('test_session_token_123'). Photo upload on web: use page.expect_file_chooser after tapping photo-pick-button. Ingredient schema is {quantity: float|null, unit: str, name: str}. The crêpes recipe has a solid-orange test photo uploaded by the main agent.",
+  "rca_of_issue": "POST /api/recipes with ingredients [{quantity, name}] returned 500 KeyError 'unit' at server.py clean_changes. Cause: body.model_dump(exclude_unset=True) also excludes unset fields of nested models, so 'unit' was missing from the dict. Fixed with i.get('unit') or ''."
+}

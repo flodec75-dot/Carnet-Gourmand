@@ -53,6 +53,23 @@
           "cameraPermission": "Photographiez une recette pour l'importer",
           "photosPermission": "Importez une recette depuis vos captures d'écran"
         }
+      ],
+      "expo-sharing",
+      [
+        "expo-share-intent",
+        {
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
+            "NSExtensionActivationSupportsWebPageWithMaxCount": 1,
+            "NSExtensionActivationSupportsText": true,
+            "NSExtensionActivationSupportsImageWithMaxCount": 1
+          },
+          "androidIntentFilters": [
+            "text/*",
+            "image/*"
+          ],
+          "iosShareExtensionName": "Carnet Gourmand"
+        }
       ]
     ],
     "experiments": {

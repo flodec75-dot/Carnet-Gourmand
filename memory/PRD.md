@@ -27,6 +27,11 @@ User choices: import via link, pasted text, screenshot/photo; servings adjuster,
 ## Own recipes (2026-12-08)
 - POST /api/recipes (source_type manual); Import tab 'Saisir ma propre recette' -> /edit/new; category picker in form
 
+## Photo, share card, share-to-app (2026-12-08)
+- Recipe photo via Emergent object storage (POST /api/recipes/{id}/photo, GET /api/files/{path} with Bearer or ?auth=); old file soft-deleted on replace/delete
+- Share screen /share/[id]: image card (view-shot + expo-sharing, native) + text share
+- expo-share-intent: receive links/text/images from other apps -> Import tab prefilled (native build only)
+
 ## Backlog
 - P1: edit recipe text/ingredients manually; store uploaded photo as recipe image (object storage)
 - P1: share-sheet import from Instagram/Facebook apps (needs native build)

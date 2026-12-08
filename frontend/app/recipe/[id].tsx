@@ -7,7 +7,8 @@ import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, Text, View } 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
-import { CATEGORIES, PLACEHOLDER_IMAGE, Recipe, api, formatMinutes, formatQty } from "@/src/api";
+import { CATEGORIES, Recipe, api, formatMinutes, formatQty, recipeImageSource, uploadRecipePhoto } from "@/src/api";
+import { PhotoSheet } from "@/src/components/photo-sheet";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -21,6 +22,7 @@ export default function RecipeDetail() {
   const [servings, setServings] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   const { data: recipe, isLoading, isError, refetch } = useQuery({
@@ -36,6 +38,21 @@ export default function RecipeDetail() {
       qc.invalidateQueries({ queryKey: ["recipes"] });
     },
     onError: (e: Error) => setActionError(e.message || "La modification a échoué."),
+  });
+
+  const photo = useMutation({
+    mutationFn: (a: { uri: string; fileName?: string | null; mimeType?: string | null }) =>
+      uploadRecipePhoto(id, { uri: a.uri, name: a.fileName || "photo.jpg", mimeType: a.mimeType || "image/jpeg" }),
+    onMutate: () => setActionError(null),
+    onSuccess: (r) => {
+      qc.setQueryData(["recipe", id], r);
+      qc.invalidateQueries({ queryKey: ["recipes"] });
+      setPhotoOpen(false);
+    },
+    onError: (e: Error) => {
+      setPhotoOpen(false);
+      setActionError(e.message || "L'envoi de la photo a échoué.");
+    },
   });
 
   const remove = useMutation({
@@ -79,13 +96,19 @@ export default function RecipeDetail() {
     <View style={styles.root} testID="recipe-detail-screen">
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
         <View style={styles.hero}>
-          <Image source={{ uri: recipe.image_url || PLACEHOLDER_IMAGE }} style={StyleFill} contentFit="cover" transition={300} />
+          <Image source={recipeImageSource(recipe.image_url)} style={StyleFill} contentFit="cover" transition={300} />
           <LinearGradient colors={["rgba(28,27,26,0.35)", "transparent", colors.surfaceInverse]} locations={[0, 0.35, 1]} style={StyleFill} />
           <View style={[styles.heroBar, { top: insets.top + spacing.sm }]}>
             <Pressable testID="recipe-back-button" onPress={goBack} style={styles.roundBtn}>
               <Feather name="arrow-left" size={20} color={colors.onSurface} />
             </Pressable>
             <View style={styles.heroActions}>
+              <Pressable testID="recipe-share-button" onPress={() => router.push({ pathname: "/share/[id]", params: { id: recipe.recipe_id } })} style={styles.roundBtn}>
+                <Feather name="share-2" size={18} color={colors.onSurface} />
+              </Pressable>
+              <Pressable testID="recipe-photo-button" onPress={() => setPhotoOpen(true)} style={styles.roundBtn}>
+                <Feather name="camera" size={18} color={colors.onSurface} />
+              </Pressable>
               <Pressable
                 testID="recipe-edit-button"
                 onPress={() => router.push({ pathname: "/edit/[id]", params: { id: recipe.recipe_id } })}
@@ -207,6 +230,8 @@ export default function RecipeDetail() {
           <Text style={styles.cookText}>Cuisiner</Text>
         </Pressable>
       </View>
+
+      <PhotoSheet visible={photoOpen} uploading={photo.isPending} onClose={() => setPhotoOpen(false)} onPicked={(a) => photo.mutate(a)} />
 
       <Modal visible={confirmDelete} transparent animationType="fade" onRequestClose={() => setConfirmDelete(false)}>
         <Pressable style={styles.backdrop} onPress={() => setConfirmDelete(false)}>

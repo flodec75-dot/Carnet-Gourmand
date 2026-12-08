@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 import { uploadForm, LocalFile } from "@/src/utils/upload";
 
 export const BASE_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
@@ -74,6 +76,41 @@ export async function uploadRecipeImage(file: LocalFile): Promise<Recipe> {
     headers: { Authorization: `Bearer ${sent}` },
   });
   return handle<Recipe>(res as unknown as Response, sent);
+}
+
+export async function uploadRecipePhoto(recipeId: string, file: LocalFile): Promise<Recipe> {
+  const sent = token;
+  if (!sent) throw new AuthError("Non connecté.");
+  const res = await uploadForm(`${BASE_URL}/api/recipes/${recipeId}/photo`, {
+    files: { image: file },
+    headers: { Authorization: `Bearer ${sent}` },
+  });
+  return handle<Recipe>(res as unknown as Response, sent);
+}
+
+/** Image source for a recipe: stored photos need auth (header on native, ?auth= on web). */
+export function recipeImageSource(url: string | null | undefined) {
+  if (!url) return { uri: PLACEHOLDER_IMAGE };
+  if (!url.startsWith("/api/")) return { uri: url };
+  if (Platform.OS === "web") return { uri: `${BASE_URL}${url}?auth=${encodeURIComponent(token ?? "")}` };
+  return { uri: `${BASE_URL}${url}`, headers: { Authorization: `Bearer ${token ?? ""}` } };
+}
+
+export function recipeAsText(r: Recipe): string {
+  const time = formatMinutes((r.prep_time ?? 0) + (r.cook_time ?? 0) || null);
+  const lines = [
+    r.title,
+    [`${r.servings} pers.`, time].filter(Boolean).join(" · "),
+    "",
+    "INGRÉDIENTS",
+    ...r.ingredients.map((i) => `• ${[formatQty(i.quantity, 1), i.unit, i.name].filter(Boolean).join(" ")}`),
+    "",
+    "PRÉPARATION",
+    ...r.steps.map((s, i) => `${i + 1}. ${s}`),
+  ];
+  if (r.source_url) lines.push("", `Source : ${r.source_url}`);
+  lines.push("", "Partagé avec Carnet Gourmand");
+  return lines.join("\n");
 }
 
 export function formatQty(q: number | null, factor: number): string {

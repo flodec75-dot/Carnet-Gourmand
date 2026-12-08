@@ -2,13 +2,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
 import { Recipe, api, uploadRecipeImage } from "@/src/api";
+import { toSharedPayload } from "@/src/share-intent";
+import { useShareIntentContext } from "expo-share-intent";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -35,6 +37,29 @@ export default function ImportScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [camState, setCamState] = useState<CamState>("idle");
+  const [sharedNote, setSharedNote] = useState(false);
+  const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
+
+  // Content shared from Instagram, Facebook, a browser… prefills the right mode.
+  useEffect(() => {
+    if (!hasShareIntent) return;
+    const p = toSharedPayload(shareIntent);
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (p?.kind === "image") {
+      setMode("photo");
+      setPhoto({ uri: p.uri, fileName: p.name, mimeType: p.mimeType, width: 0, height: 0 } as ImagePicker.ImagePickerAsset);
+    } else if (p?.kind === "url") {
+      setMode("url");
+      setUrl(p.url);
+    } else if (p?.kind === "text") {
+      setMode("text");
+      setText(p.text);
+    }
+    setError(null);
+    setSharedNote(!!p);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    resetShareIntent();
+  }, [hasShareIntent, shareIntent, resetShareIntent]);
 
   const canSubmit =
     !loading && ((mode === "url" && url.trim().length > 5) || (mode === "text" && text.trim().length > 20) || (mode === "photo" && !!photo));
@@ -84,6 +109,7 @@ export default function ImportScreen() {
       setUrl("");
       setText("");
       setPhoto(null);
+      setSharedNote(false);
       router.push(`/recipe/${recipe.recipe_id}`);
     } catch (e: any) {
       setError(e?.message || "Impossible d'importer la recette. Vérifiez le lien ou le texte.");
@@ -132,6 +158,12 @@ export default function ImportScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.body, { paddingBottom: bottomChrome + spacing.xl }]}
       >
+        {sharedNote && (
+          <View style={styles.sharedNote} testID="import-shared-note">
+            <Feather name="share" size={16} color={colors.brandPrimary} />
+            <Text style={styles.sharedText}>Contenu partagé reçu : vérifiez puis importez.</Text>
+          </View>
+        )}
         {mode === "url" && (
           <View>
             <Text style={styles.label}>Lien de la recette</Text>
@@ -273,6 +305,8 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.surfaceSecondary,
   },
   manualText: { flex: 1, fontFamily: fonts.bold, fontSize: 15, color: c.onSurface },
+  sharedNote: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, backgroundColor: c.brandTertiary, marginBottom: spacing.md },
+  sharedText: { flex: 1, fontFamily: fonts.medium, fontSize: 14, color: c.onBrandTertiary },
   segment: { flexDirection: "row", backgroundColor: c.surfaceTertiary, borderRadius: radius.lg, padding: 4, marginTop: spacing.lg },
   segItem: { flex: 1, height: 40, borderRadius: radius.md, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   segItemActive: { backgroundColor: c.surfaceInverse },

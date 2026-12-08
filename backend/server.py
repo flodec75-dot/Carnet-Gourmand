@@ -22,7 +22,11 @@ from pydantic import BaseModel, Field
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from starlette.middleware.cors import CORSMiddleware
 
+import requests
+from starlette.concurrency import run_in_threadpool
+
 from emergentintegrations.llm.chat import ImageContent, LlmChat, UserMessage
+from storage import APP_NAME, get_object, put_object
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -128,8 +132,8 @@ class TextIn(BaseModel):
 
 
 # ---------------------------------------------------------------- Auth
-async def current_user(request: Request) -> dict:
-    token = request.cookies.get("session_token")
+async def current_user(request: Request, token_override: Optional[str] = None) -> dict:
+    token = token_override or request.cookies.get("session_token")
     if not token:
         auth = request.headers.get("Authorization", "")
         if auth.startswith("Bearer "):
@@ -436,7 +440,7 @@ def clean_changes(changes: dict) -> dict:
             raise HTTPException(400, "Le titre est obligatoire")
     if "ingredients" in changes:
         changes["ingredients"] = [
-            {**i, "name": i["name"].strip(), "unit": i["unit"].strip()} for i in changes["ingredients"] if i["name"].strip()
+            {**i, "name": i["name"].strip(), "unit": (i.get("unit") or "").strip()} for i in changes["ingredients"] if i["name"].strip()
         ]
     if "steps" in changes:
         changes["steps"] = [s.strip() for s in changes["steps"] if s.strip()]
@@ -475,9 +479,71 @@ async def update_recipe(recipe_id: str, body: RecipeUpdate, request: Request):
 @api.delete("/recipes/{recipe_id}")
 async def delete_recipe(recipe_id: str, request: Request):
     user = await current_user(request)
-    await get_owned(recipe_id, user)
+    doc = await get_owned(recipe_id, user)
+    img = doc.get("image_url") or ""
+    if img.startswith("/api/files/"):
+        await db.files.update_one({"storage_path": img[len("/api/files/"):], "owner_id": user["user_id"]}, {"$set": {"is_deleted": True}})
     await db.recipes.delete_one({"recipe_id": recipe_id})
     return {"ok": True}
+
+
+def to_jpeg(raw: bytes, max_side: int = 1600) -> bytes:
+    from PIL import Image, ImageOps
+    img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+    img.thumbnail((max_side, max_side))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=82)
+    return buf.getvalue()
+
+
+@api.post("/recipes/{recipe_id}/photo")
+async def upload_recipe_photo(recipe_id: str, request: Request, image: UploadFile = File(...)):
+    user = await current_user(request)
+    await get_owned(recipe_id, user)
+    raw = await image.read()
+    if len(raw) > 15 * 1024 * 1024:
+        raise HTTPException(413, "Image trop lourde (15 Mo maximum).")
+    try:
+        data = to_jpeg(raw)
+    except Exception:
+        raise HTTPException(400, "Image illisible. Essayez une autre photo.")
+    path = f"{APP_NAME}/uploads/{user['user_id']}/{uuid.uuid4()}.jpg"
+    try:
+        result = await run_in_threadpool(put_object, path, data, "image/jpeg")
+    except requests.HTTPError as exc:
+        code = exc.response.status_code if exc.response is not None else 0
+        logger.error("photo upload failed: %s", code)
+        msg = "Stockage indisponible (crédits épuisés)." if code in (402, 439) else "L'envoi de la photo a échoué. Réessayez."
+        raise HTTPException(502, msg)
+    except Exception as exc:
+        logger.error("photo upload failed: %s", exc)
+        raise HTTPException(502, "L'envoi de la photo a échoué. Réessayez.")
+    await db.files.insert_one({
+        "id": str(uuid.uuid4()), "owner_id": user["user_id"], "storage_path": result["path"],
+        "original_filename": image.filename, "content_type": "image/jpeg", "size": result.get("size"),
+        "is_deleted": False, "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    old = (await get_owned(recipe_id, user)).get("image_url") or ""
+    if old.startswith("/api/files/"):
+        await db.files.update_one({"storage_path": old[len("/api/files/"):], "owner_id": user["user_id"]}, {"$set": {"is_deleted": True}})
+    await db.recipes.update_one({"recipe_id": recipe_id}, {"$set": {"image_url": f"/api/files/{result['path']}"}})
+    return Recipe(**await get_owned(recipe_id, user)).model_dump()
+
+
+# Image components on web cannot send headers, so ?auth=<token> is accepted too.
+@api.get("/files/{path:path}")
+async def download_file(path: str, request: Request, auth: Optional[str] = None):
+    user = await current_user(request, auth)
+    record = await db.files.find_one({"storage_path": path, "owner_id": user["user_id"], "is_deleted": False}, {"_id": 0})
+    if not record:
+        raise HTTPException(404, "Fichier introuvable")
+    try:
+        data, ctype = await run_in_threadpool(get_object, path)
+    except Exception as exc:
+        logger.error("file download failed: %s", exc)
+        raise HTTPException(502, "Image indisponible")
+    return Response(content=data, media_type=record.get("content_type", ctype),
+                    headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 app.include_router(api)

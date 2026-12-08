@@ -2,6 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { ShareIntentProvider, useShareIntentContext } from "expo-share-intent";
 import { useEffect } from "react";
 import { ActivityIndicator, LogBox, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -11,6 +12,7 @@ import { AuthProvider, useAuth } from "@/src/auth";
 import { ErrorBoundary } from "@/src/components/error-boundary";
 import { fontAssets } from "@/src/fonts";
 import { queryClient } from "@/src/query-client";
+import { shareIntentEnabled } from "@/src/share-intent";
 import { useTheme } from "@/src/theme";
 
 // Disable logbox errors etc so that users can see the app
@@ -22,13 +24,15 @@ function Gate() {
   const segments = useSegments();
   const router = useRouter();
   const { colors } = useTheme();
+  const { hasShareIntent } = useShareIntentContext();
 
   useEffect(() => {
     if (loading) return;
     const onLogin = segments[0] === "login";
     if (!user && !onLogin) router.replace("/login");
     else if (user && onLogin) router.replace("/");
-  }, [user, loading, segments, router]);
+    else if (user && hasShareIntent && (segments as string[])[1] !== "import") router.navigate("/import");
+  }, [user, loading, segments, router, hasShareIntent]);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.surface }]}>
@@ -36,6 +40,7 @@ function Gate() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
         <Stack.Screen name="cook/[id]" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="edit/[id]" options={{ animation: "slide_from_bottom" }} />
+        <Stack.Screen name="share/[id]" options={{ animation: "slide_from_bottom" }} />
       </Stack>
       {loading && (
         <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.surface }]} testID="app-loading">
@@ -52,15 +57,17 @@ export default function RootLayout() {
   // instead of a blank app. GestureHandlerRootView must wrap the whole tree
   // or any gesture/swipe/drawer screen crashes in Expo Go.
   return (
-    <GestureHandlerRootView style={styles.root}>
-      <ErrorBoundary>
-        <QueryClientProvider client={queryClient}>
-          <KeyboardProvider>
-            <AuthProvider>{fontsLoaded ? <Gate /> : <View style={styles.root} />}</AuthProvider>
-          </KeyboardProvider>
-        </QueryClientProvider>
-      </ErrorBoundary>
-    </GestureHandlerRootView>
+    <ShareIntentProvider options={{ disabled: !shareIntentEnabled, resetOnBackground: false }}>
+      <GestureHandlerRootView style={styles.root}>
+        <ErrorBoundary>
+          <QueryClientProvider client={queryClient}>
+            <KeyboardProvider>
+              <AuthProvider>{fontsLoaded ? <Gate /> : <View style={styles.root} />}</AuthProvider>
+            </KeyboardProvider>
+          </QueryClientProvider>
+        </ErrorBoundary>
+      </GestureHandlerRootView>
+    </ShareIntentProvider>
   );
 }
 

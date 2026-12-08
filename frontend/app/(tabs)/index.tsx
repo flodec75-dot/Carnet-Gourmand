@@ -7,7 +7,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
-import { CATEGORIES, PLACEHOLDER_IMAGE, Recipe, api, formatMinutes } from "@/src/api";
+import { CATEGORIES, Recipe, api, formatMinutes, recipeImageSource } from "@/src/api";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -45,7 +45,7 @@ export default function Library() {
           style={({ pressed }) => [pressed && { opacity: 0.8 }]}
         >
           <View>
-            <Image source={{ uri: item.image_url || PLACEHOLDER_IMAGE }} style={styles.cardImage} contentFit="cover" transition={300} />
+            <Image source={recipeImageSource(item.image_url)} style={styles.cardImage} contentFit="cover" transition={300} />
             {item.favorite && (
               <View style={styles.favBadge}>
                 <Feather name="heart" size={14} color={colors.onBrandPrimary} />
