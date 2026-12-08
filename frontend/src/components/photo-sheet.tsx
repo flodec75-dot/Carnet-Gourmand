@@ -21,15 +21,30 @@ export function PhotoSheet({ visible, uploading, onClose, onPicked }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const [cam, setCam] = useState<CamState>("idle");
+  const [pickError, setPickError] = useState<string | null>(null);
+  const [hidden, setHidden] = useState(false);
 
   const close = () => {
     setCam("idle");
+    setPickError(null);
     onClose();
   };
-  const launchCamera = async () => {
-    const res = await ImagePicker.launchCameraAsync({ quality: 0.8, mediaTypes: ["images"], allowsEditing: true, aspect: [4, 3] });
-    if (!res.canceled) onPicked(res.assets[0]);
+  const run = async (fn: () => Promise<ImagePicker.ImagePickerResult>, what: string) => {
+    setPickError(null);
+    // iOS cannot present the system picker on top of an open RN Modal: hide the sheet first.
+    setHidden(true);
+    await new Promise((r) => setTimeout(r, Platform.OS === "ios" ? 450 : 50));
+    try {
+      const res = await fn();
+      if (!res.canceled) onPicked(res.assets[0]);
+    } catch (e: any) {
+      console.warn("[photo] picker failed", e);
+      setPickError(`Impossible d'ouvrir ${what}. ${e?.message ?? ""}`);
+    } finally {
+      setHidden(false);
+    }
   };
+  const launchCamera = () => run(() => ImagePicker.launchCameraAsync({ quality: 0.8, mediaTypes: ["images"] }), "l'appareil photo");
   const takePhoto = async () => {
     if (Platform.OS === "web") return pick();
     const perm = await ImagePicker.getCameraPermissionsAsync();
@@ -44,13 +59,10 @@ export function PhotoSheet({ visible, uploading, onClose, onPicked }: Props) {
     }
     setCam(perm.canAskAgain ? "explain" : "blocked");
   };
-  const pick = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ["images"], allowsEditing: true, aspect: [4, 3] });
-    if (!res.canceled) onPicked(res.assets[0]);
-  };
+  const pick = () => run(() => ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ["images"] }), "la galerie");
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
+    <Modal visible={visible && !hidden} transparent animationType="fade" onRequestClose={close}>
       <Pressable style={styles.backdrop} onPress={uploading ? undefined : close}>
         <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl }]} testID="photo-sheet">
           <Text style={styles.title}>Photo de la recette</Text>
@@ -81,6 +93,7 @@ export function PhotoSheet({ visible, uploading, onClose, onPicked }: Props) {
             </View>
           ) : (
             <View>
+              {pickError && <Text style={[styles.body, { color: colors.error }]} testID="photo-pick-error">{pickError}</Text>}
               <Pressable testID="photo-take-button" style={styles.row} onPress={takePhoto}>
                 <Feather name="camera" size={20} color={colors.brandPrimary} />
                 <Text style={styles.rowText}>Prendre une photo</Text>

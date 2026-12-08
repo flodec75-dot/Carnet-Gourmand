@@ -10,6 +10,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 
 import { Recipe, api, uploadRecipeImage } from "@/src/api";
 import { toSharedPayload } from "@/src/share-intent";
+import { prepareImage } from "@/src/utils/image";
 import { FREE_AI_IMPORTS, useSubscription } from "@/src/revenuecat";
 import { useShareIntentContext } from "expo-share-intent";
 import { fonts, radius, spacing } from "@/src/fonts";
@@ -69,8 +70,13 @@ export default function ImportScreen() {
     !loading && ((mode === "url" && url.trim().length > 5) || (mode === "text" && text.trim().length > 20) || (mode === "photo" && !!photo));
 
   const launchCamera = async () => {
-    const res = await ImagePicker.launchCameraAsync({ quality: 0.7, mediaTypes: ["images"] });
-    if (!res.canceled) setPhoto(res.assets[0]);
+    try {
+      const res = await ImagePicker.launchCameraAsync({ quality: 0.8, mediaTypes: ["images"] });
+      if (!res.canceled) setPhoto(res.assets[0]);
+    } catch (e: any) {
+      console.warn("[import] camera failed", e);
+      setError("Impossible d'ouvrir l'appareil photo. " + (e?.message ?? ""));
+    }
   };
 
   const takePhoto = async () => {
@@ -92,8 +98,13 @@ export default function ImportScreen() {
 
   const pickPhoto = async () => {
     setError(null);
-    const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, mediaTypes: ["images"] });
-    if (!res.canceled) setPhoto(res.assets[0]);
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ["images"] });
+      if (!res.canceled) setPhoto(res.assets[0]);
+    } catch (e: any) {
+      console.warn("[import] gallery failed", e);
+      setError("Impossible d'ouvrir la galerie. " + (e?.message ?? ""));
+    }
   };
 
   const submit = async () => {
@@ -127,12 +138,7 @@ export default function ImportScreen() {
       let recipe: Recipe;
       if (mode === "url") recipe = await api<Recipe>("/import/url", { method: "POST", body: { url: url.trim() } });
       else if (mode === "text") recipe = await api<Recipe>("/import/text", { method: "POST", body: { text } });
-      else
-        recipe = await uploadRecipeImage({
-          uri: photo!.uri,
-          name: photo!.fileName || "recette.jpg",
-          mimeType: photo!.mimeType || "image/jpeg",
-        });
+      else recipe = await uploadRecipeImage(await prepareImage(photo!));
       qc.invalidateQueries({ queryKey: ["recipes"] });
       qc.invalidateQueries({ queryKey: ["usage"] });
       setUrl("");
@@ -245,7 +251,7 @@ export default function ImportScreen() {
           <View>
             {photo ? (
               <View testID="import-photo-preview">
-                <Image source={{ uri: photo.uri }} style={styles.preview} contentFit="cover" />
+                <Image source={{ uri: photo.uri }} style={styles.preview} contentFit="contain" />
                 <Pressable testID="import-photo-remove" style={styles.linkBtn} onPress={() => setPhoto(null)}>
                   <Feather name="trash-2" size={16} color={colors.error} />
                   <Text style={[styles.linkText, { color: colors.error }]}>Retirer la photo</Text>

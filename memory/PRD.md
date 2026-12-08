@@ -41,6 +41,9 @@ User choices: import via link, pasted text, screenshot/photo; servings adjuster,
 - Notes per recipe (Recipe.notes), Meal plan tab (/api/plan, midi/soir, week view, picker), Shopping tab (Pro-only; /api/shopping, from-recipe scaled, from-plan, merge same name+unit, clear checked)
 - Tabs: Recettes, Importer, Planning, Courses; Profile moved to /profile (avatar in library header)
 
+## Image import fix (2026-12-09)
+- HEIC support (pillow-heif), to_jpeg in thread; device-side JPEG re-encode (expo-image-manipulator, src/utils/image.ts prepareImage); photo-sheet hides Modal before iOS picker; picker try/catch errors
+
 ## Backlog
 - P1: edit recipe text/ingredients manually; store uploaded photo as recipe image (object storage)
 - P1: share-sheet import from Instagram/Facebook apps (needs native build)

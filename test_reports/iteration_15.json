@@ -1,0 +1,38 @@
+{
+  "summary": "Iteration 15 tested the fix for 'image import from the gallery or camera does not work'. Backend: 11 of 11 new checks pass in test_image_formats.py. POST /api/import/image accepts HEIC, JPEG and HEIC bytes sent under a .jpg name, and returns a structured recipe (farine, oeufs, 2+ steps) that persists. Bad bytes return 400 'Image illisible', a 16MB file returns 413 and a request without auth returns 401. POST /api/recipes/{id}/photo accepts HEIC, JPEG and PNG, stores a JPEG of at most 1600px and serves it back as image/jpeg. Regression: 51 of 52 checks pass across test_recipe_app, test_shopping_plan_notes and test_recipe_photo; the one failure comes from the test harness (xdist), not the app. UI web preview at 390x844 with a fresh TEST_ free user: the Import tab photo flow works end to end. The file chooser opens, the preview shows, Remove clears it, submit returns 200 and the app opens the recipe detail with the extracted ingredients. On the recipe detail, the photo sheet opens, picking a file uploads it, the sheet closes and the hero updates to /api/files/...jpg?auth=; the photo is still there after a reload. On web, 'Prendre une photo' falls back to the file chooser and uploads. Cancelling the chooser leaves the sheet open. When the picker throws (simulated), the error shows in import-error and photo-pick-error. Regression for URL import (marmiton), text import, quota countdown (5->4->3), Planning, the Courses Pro lock and the paywall (prices, Restore, simulated label) all pass. Changes that only run on native (hiding the iOS Modal before the picker, prepareImage through expo-image-manipulator) cannot be checked on web; the code review looks correct.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/import/image, POST /api/recipes/{id}/photo", "issue": "to_jpeg() (a blocking PIL/HEIF decode and resize) runs directly inside the async handlers. A large HEIC file blocks the event loop for every other request. Wrap it in run_in_threadpool, as put_object already is. Also, the whole upload is read into memory before the 15MB check."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Import > Photo preview", "issues": ["The preview uses contentFit='cover' and crops the left side of recipe screenshots (the text is cut off). 'contain' would let the user check that the right screenshot was picked."]},
+      {"screen": "Recipe detail hero", "issues": ["Recipes without their own photo (text, URL or screenshot imports) all show the same baguette stock fallback (src/api.ts:56), even for desserts such as crêpes. This is cosmetic."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_image_formats.py", "/app/test_reports/pytest/pytest_image_formats.xml"],
+  "action_items": [
+    "Optional: run to_jpeg in run_in_threadpool in import_image and upload_recipe_photo (server.py:399 and server.py:516)",
+    "Optional: in prepareImage, when width and height are unknown (share-intent images pass 0/0), the image is always resized to width 1600, which upscales small images and makes tall images very tall. Skip the resize or read the real size first.",
+    "Native verification needed on a real device: iOS gallery and camera through the photo-sheet (the hide-then-launch path) and HEIC re-encoding through expo-image-manipulator"
+  ],
+  "critical_code_review_comments": [
+    "photo-sheet run(): setHidden(true), then a 450ms wait on iOS, then the picker, then setHidden(false) in finally. Correct; the try/catch shows the error.",
+    "Both import.tsx pickers wrap launch*Async in try/catch and set a visible error. allowsEditing is removed.",
+    "prepareImage uses the new expo-image-manipulator context API (manipulate/resize/renderAsync/saveAsync) correctly and falls back to the original file. It does nothing on web.",
+    "app.json has NSCameraUsageDescription, NSPhotoLibraryUsageDescription, android CAMERA and the expo-image-picker plugin strings.",
+    "No deprecated expo packages (expo-av, expo-barcode-scanner, expo-background-fetch) were found."
+  ],
+  "updated_files": ["/app/backend/tests/test_image_formats.py (new)"],
+  "success_rate": {"backend": "100% of the 11 new checks; regression 51 of 52 (the failure is a test-harness artefact)", "frontend": "100% of the flows tested"},
+  "seed_data_creation": "A temporary user TEST_it15_user with session test_session_TEST_it15 (ai_imports=0) was used for the UI. Its 3 recipes, the user and the session were deleted afterwards. The pytest-created TEST_ recipes for user_test01 were deleted by id.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "user_test01 is no longer Pro: the Test Store monthly entitlement expired at 2026-12-08T22:23Z (Test Store renewals are accelerated) and its ai_imports is 5/5. Any AI import with that user now redirects to /paywall. Either buy again through the paywall Test Store or seed a TEST_ user with ai_imports=0, as done here. expo-image-picker on web opens the chooser with input.dispatchEvent(new MouseEvent('click')); to simulate a picker failure, patch HTMLInputElement.prototype.dispatchEvent. test_shopping_plan_notes.py::test_isolation/plan fails under the default xdist (-n, loadscope) because each worker runs the module fixture's teardown and deletes the shared OTHER session; it passes when the classes run on one worker.",
+  "rca_of_issue": "On web, the gallery and camera import cannot be reproduced as broken: both work. The native fixes target the likely root causes: (1) on iOS, launching the picker while the RN Modal photo-sheet was open did nothing; (2) HEIC files from iPhones were unreadable by the server, and the backend now decodes HEIC (verified); (3) picker exceptions were swallowed. Confirm on a physical iPhone and Android device."
+}

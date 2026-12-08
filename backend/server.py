@@ -396,13 +396,7 @@ async def import_image(request: Request, image: UploadFile = File(...)):
     if len(raw) > 15 * 1024 * 1024:
         raise HTTPException(413, "Image trop lourde (15 Mo maximum).")
     try:
-        from PIL import Image
-        img = Image.open(io.BytesIO(raw))
-        img = img.convert("RGB")
-        img.thumbnail((2048, 2048))
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=85)
-        raw = buf.getvalue()
+        raw = await asyncio.to_thread(to_jpeg, raw, 2048)
     except Exception as exc:
         logger.warning("image conversion failed: %s", exc)
         raise HTTPException(400, "Image illisible. Essayez une autre photo.")
@@ -502,6 +496,8 @@ async def delete_recipe(recipe_id: str, request: Request):
 
 def to_jpeg(raw: bytes, max_side: int = 1600) -> bytes:
     from PIL import Image, ImageOps
+    from pillow_heif import register_heif_opener
+    register_heif_opener()  # iPhone HEIC/HEIF photos
     img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
     img.thumbnail((max_side, max_side))
     buf = io.BytesIO()
@@ -517,7 +513,7 @@ async def upload_recipe_photo(recipe_id: str, request: Request, image: UploadFil
     if len(raw) > 15 * 1024 * 1024:
         raise HTTPException(413, "Image trop lourde (15 Mo maximum).")
     try:
-        data = to_jpeg(raw)
+        data = await asyncio.to_thread(to_jpeg, raw)
     except Exception:
         raise HTTPException(400, "Image illisible. Essayez une autre photo.")
     path = f"{APP_NAME}/uploads/{user['user_id']}/{uuid.uuid4()}.jpg"

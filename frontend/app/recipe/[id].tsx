@@ -12,6 +12,7 @@ import { CATEGORIES, Recipe, api, formatMinutes, formatQty, recipeImageSource, u
 import { PhotoSheet } from "@/src/components/photo-sheet";
 import { PlanSheet } from "@/src/components/plan-sheet";
 import { useSubscription } from "@/src/revenuecat";
+import { prepareImage } from "@/src/utils/image";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -48,8 +49,8 @@ export default function RecipeDetail() {
   });
 
   const photo = useMutation({
-    mutationFn: (a: { uri: string; fileName?: string | null; mimeType?: string | null }) =>
-      uploadRecipePhoto(id, { uri: a.uri, name: a.fileName || "photo.jpg", mimeType: a.mimeType || "image/jpeg" }),
+    mutationFn: async (a: { uri: string; fileName?: string | null; mimeType?: string | null; width?: number; height?: number }) =>
+      uploadRecipePhoto(id, await prepareImage(a)),
     onMutate: () => setActionError(null),
     onSuccess: (r) => {
       qc.setQueryData(["recipe", id], r);
