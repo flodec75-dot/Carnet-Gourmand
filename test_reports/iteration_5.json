@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 5 was a frontend run: a code review of the native Google redirect fix plus a web regression on the Expo preview at 390x844. Web, all PASS: (1) The Google button navigates to exactly https://auth.emergentagent.com/?redirect=https%3A%2F%2Fcook-capture-3--838et4jo.preview.emergentagent.com%2F. (2) A fake /#session_id with no token sends one POST /auth/session (401), shows login-error 'Erreur de connexion. Veuillez réessayer.' and leaves the URL at /login. (3) With auth_token=JSON test_session_token_123 stored, GET /auth/me then GET /recipes load the library with 2 cards and no library-error. The recipe detail opens ('La meilleure recette de pâte à crêpes') and Back returns to the library. (4) Logout with the temporary session test_session_ui_logout_t1 calls POST /auth/logout, lands on /login and removes auth_token. That token then gets 401 from /auth/me, while test_session_token_123 still gets 200. extractSessionId was checked with node: it parses exp://host/--/#session_id=xyz to xyz, exps://..#session_id=q&x=1 to q, and ?session_id=abc%2Bd to 'abc+d'. The Expo Go launch URL (exp://host?expo_go_prompt_device_auth=1&...) gives null. CODE REVIEW CONCERN (HIGH): the new Expo Go branch in auth.tsx may never run on the user's device. In expo-linking 58, createURL('') can only return 'carnetgourmand://' when Constants.executionEnvironment is NOT StoreClient. In StoreClient, resolveScheme() always returns 'exp' (or 'exps' for an HTTPS dev server), and hasCustomScheme() returns false, so the host is kept. The expo logs show the old code returned 'carnetgourmand://' (expo.out.log lines 505, 541, 545, 688). So the user's client reports executionEnvironment Bare or Standalone, with an expoGoConfig.developer dev server. The new check `inExpoGo = executionEnvironment === StoreClient` is then false, the code falls back to Linking.createURL(''), and the redirect is still carnetgourmand://. The same client clearly handles exp:// links: the url event at log line 542 was exp://cook-capture-3--838et4jo.preview.emergentagent.com?expo_go_prompt_device_auth=1... No Android '[auth] redirect' log line has appeared since the fix, so the new branch has not run on a device yet. Real Android OAuth was not tested and needs a manual check.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Native Google login (Android preview client)", "issue": "The redirect is probably still 'carnetgourmand://'. The new branch is gated on executionEnvironment === StoreClient, but the 'carnetgourmand://' output from Linking.createURL('') proves the device is not StoreClient (in StoreClient, expo-linking always uses the exp/exps scheme). Reference: /app/frontend/src/auth.tsx:141-148", "affected_testIDs": ["login-google-button"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_ui_session.py"],
+  "action_items": [
+    "HIGH: In auth.tsx login(), stop gating the exp:// redirect only on ExecutionEnvironment.StoreClient. Use `exp://${hostUri}/--/` whenever a dev server is present (Constants.expoGoConfig?.developer, or __DEV__ with hostUri set), whatever the executionEnvironment. Keep Linking.createURL('') only for production standalone builds. Strip any '?query' from hostUri before building the URL.",
+    "Add a log of Constants.executionEnvironment, Constants.appOwnership and hostUri next to '[auth] redirect'. The next device attempt then confirms which branch ran. Check that the expo log shows '[auth] redirect exp://cook-capture-3--838et4jo.preview.emergentagent.com/--/'.",
+    "Keep the exp:// scheme (not exps://), because the running experience was launched as exp://<host>. A different scheme might make the client reload the project instead of delivering the deep link. If it does reload, the getInitialURL path at auth.tsx:104 still handles the exchange.",
+    "Minor: in login(), captured.current may hold an unrelated url event, such as the exp://...expo_go_prompt_device_auth launch link seen in the logs. The 'url' value is then truthy without a session_id, and the 3 s wait loop ends early. This is harmless, because the Linking listener (line 93-98) still exchanges the session when the real deep link arrives. Waiting for a URL that contains session_id would be cleaner.",
+    "Manual: retest real Google sign-in on an Android phone after the change."
+  ],
+  "critical_code_review_comments": [
+    "auth.tsx:141 `inExpoGo` relies on StoreClient. The logs show that the device's createURL output is impossible in StoreClient (node_modules/expo-linking/build/Schemes.js:99-108 and createURL.js:85-95), so this check is most likely false on the user's client.",
+    "auth.tsx:19-22 extractSessionId correctly handles # and ? forms on exp://host/--/ URLs, and decodes URI components.",
+    "The web path is unchanged and works: redirect=<origin>/, the fake sid gets 401 and shows login-error, the stored token loads the library, and logout clears the token.",
+    "Native tokens use expo-secure-store (src/utils/storage/index.ts). On web, secure* falls back to the AsyncStorage/localStorage shim, as designed. There are no api.emergent.sh references."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% of web regression (4/4 scenarios). The native redirect fix is likely ineffective (code review)."},
+  "seed_data_creation": "Temporary session test_session_ui_logout_t1 was seeded with seed_ui_session.py and deleted by the UI logout (/auth/me now returns 401 for it). test_session_token_123 is still valid. user_test01 still has 2 recipes, unchanged.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The frontend env key is EXPO_PUBLIC_BACKEND_URL. Go to about:blank before page.goto(URL#session_id=...). Look for '[auth] redirect' lines in /var/log/supervisor/expo.out.log to see the native redirect actually used on the device. The Android lines have no 'Web' prefix."
+}

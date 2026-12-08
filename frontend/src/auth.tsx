@@ -1,5 +1,6 @@
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
+import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
@@ -136,8 +137,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async () => {
     setError(null);
+    const hostUri = Constants.expoConfig?.hostUri?.split("?")[0];
+    // While served from a dev server / Expo Go, the custom scheme isn't registered:
+    // Google must return to exp://<host>/--/. Installed builds have no hostUri.
     const redirectUrl =
-      Platform.OS === "web" ? `${window.location.origin}/` : Linking.createURL("");
+      Platform.OS === "web"
+        ? `${window.location.origin}/`
+        : hostUri
+          ? `exp://${hostUri}/--/`
+          : Linking.createURL("");
+    console.log("[auth] env", Constants.executionEnvironment, Constants.appOwnership, hostUri);
     const authUrl = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
     if (Platform.OS === "web") {
       window.location.href = authUrl;
@@ -148,14 +157,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
       console.log("[auth] result", result.type);
-      let url = (result.type === "success" ? result.url : null) || captured.current;
+      let sid = extractSessionId(result.type === "success" ? result.url : null) || extractSessionId(captured.current);
       // Android Custom Tabs often report "dismiss" before the deep link event arrives.
-      for (let i = 0; !url && i < 10; i++) {
+      for (let i = 0; !sid && i < 10; i++) {
         await new Promise((r) => setTimeout(r, 300));
-        url = captured.current;
+        sid = extractSessionId(captured.current);
       }
-      if (!url) url = captured.current;
-      const sid = extractSessionId(url);
       console.log("[auth] session id found", !!sid);
       if (sid) await exchange(sid);
     } catch (e) {

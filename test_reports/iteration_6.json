@@ -1,0 +1,26 @@
+{
+  "summary": "Iteration 6 was a frontend run: a code review of the iteration_5 HIGH fix in auth.tsx login() plus a web regression at 390x844. CODE REVIEW: the fix is correct. The redirect is now `exp://${hostUri}/--/` whenever Constants.expoConfig.hostUri exists (query stripped), whatever the executionEnvironment. The dev server's Android manifest (fetched with the expo-platform: android header) serves hostUri='cook-capture-3--838et4jo.preview.emergentagent.com', so the redirect on device becomes exp://cook-capture-3--838et4jo.preview.emergentagent.com/--/. That matches the exp:// launch URL the device's client already handles (log line 542). Installed builds have no hostUri, so they fall back to Linking.createURL('') (carnetgourmand://). The wait loop now ends only when a session_id is extracted, so the expo_go_prompt_device_auth link no longer cuts it short. The '[auth] env' log is in place. No Android attempt has been logged since the fix: the latest native lines are still the old 'redirect carnetgourmand://' at expo.out.log:688. WEB REGRESSION, 3/3 PASS: (1) The Google button requests exactly https://auth.emergentagent.com/?redirect=https%3A%2F%2Fcook-capture-3--838et4jo.preview.emergentagent.com%2F and reaches accounts.google.com. (2) /#session_id=fake123 with no token gives a 401 exchange, shows login-error 'Erreur de connexion. Veuillez réessayer.' and leaves the URL at /login. (3) With auth_token=JSON 'test_session_token_123' stored, the library loads with 2 recipe cards and the tabs, and the login button is gone. Real Android Google OAuth was not tested; it needs a manual check.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Manual: retest Google sign-in on the Android phone. In /var/log/supervisor/expo.out.log, check for a non-Web '[auth] env ...' line and '[auth] redirect exp://cook-capture-3--838et4jo.preview.emergentagent.com/--/', followed by 'session id found true' and 'signed in'.",
+    "Optional minor: if the user dismisses the browser without signing in, login() waits up to 3 s with no feedback. This is harmless, and a short loading state could cover it."
+  ],
+  "critical_code_review_comments": [
+    "auth.tsx:140-148: the redirect now keys off hostUri, which the dev-server manifest provides (verified with curl: hostUri present, scheme carnetgourmand). This resolves the iteration_5 StoreClient mismatch.",
+    "auth.tsx:160-165: the loop re-reads captured.current and stops only on a real session_id. If the Linking listener (lines 93-98) has already exchanged the same sid, the second exchange call is deduped by sentSessionIds and returns false. No double POST.",
+    "The web path is unchanged. On web, '[auth] env bare null undefined' is logged, which is harmless."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% (3/3 web regression scenarios). The native fix was approved in code review, but the device flow is untested."},
+  "seed_data_creation": "None. test_session_token_123 (user_test01) was used as is and is still valid.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The frontend env key is EXPO_PUBLIC_BACKEND_URL. Go to about:blank before page.goto(URL#session_id=...). Android log lines in expo.out.log have no 'Web' prefix. To check that the manifest has hostUri: curl -H 'expo-platform: android' -H 'Accept: application/expo+json' <preview URL>/."
+}
