@@ -85,13 +85,22 @@ export default function RecipeDetail() {
             <Pressable testID="recipe-back-button" onPress={goBack} style={styles.roundBtn}>
               <Feather name="arrow-left" size={20} color={colors.onSurface} />
             </Pressable>
-            <Pressable
-              testID="recipe-favorite-button"
-              onPress={() => update.mutate({ favorite: !recipe.favorite })}
-              style={[styles.roundBtn, recipe.favorite && { backgroundColor: colors.brandPrimary }]}
-            >
-              <Feather name="heart" size={20} color={recipe.favorite ? colors.onBrandPrimary : colors.onSurface} />
-            </Pressable>
+            <View style={styles.heroActions}>
+              <Pressable
+                testID="recipe-edit-button"
+                onPress={() => router.push({ pathname: "/edit/[id]", params: { id: recipe.recipe_id } })}
+                style={styles.roundBtn}
+              >
+                <Feather name="edit-2" size={18} color={colors.onSurface} />
+              </Pressable>
+              <Pressable
+                testID="recipe-favorite-button"
+                onPress={() => update.mutate({ favorite: !recipe.favorite })}
+                style={[styles.roundBtn, recipe.favorite && { backgroundColor: colors.brandPrimary }]}
+              >
+                <Feather name="heart" size={20} color={recipe.favorite ? colors.onBrandPrimary : colors.onSurface} />
+              </Pressable>
+            </View>
           </View>
           <View style={styles.heroText}>
             <Text style={styles.heroCat}>{recipe.category.toUpperCase()}</Text>
@@ -224,6 +233,7 @@ const useStyles = makeStyles((c) => ({
   center: { alignItems: "center", justifyContent: "center", padding: spacing.xl },
   hero: { height: 380, backgroundColor: c.surfaceInverse, justifyContent: "flex-end" },
   heroBar: { position: "absolute", left: spacing.lg, right: spacing.lg, flexDirection: "row", justifyContent: "space-between" },
+  heroActions: { flexDirection: "row", gap: spacing.sm },
   roundBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.surfaceSecondary, alignItems: "center", justifyContent: "center" },
   heroText: { padding: spacing.xl },
   heroCat: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.6, color: c.brandSecondary },

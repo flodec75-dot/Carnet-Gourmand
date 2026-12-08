@@ -1,0 +1,27 @@
+{
+  "summary": "Iteration 8 retested the iteration_7 fixes on the edit recipe screen (app/edit/[id].tsx) on Expo web at 375x667 and 390x844. Every fix passes. (HIGH) The ingredient trash button edit-ingredient-remove-{i} is now on screen: at 375 it sits at x=311-351 (name input 143px wide) and at 390 at x=326-366, scrollWidth equals the viewport, and a normal click (no force) removes the row at both widths. (MEDIUM) /edit/rec_doesnotexist shows edit-load-error after about 4.3s, with edit-retry-button (116x44) and edit-load-back-button (44x44). Retry shows the spinner again and then the error. Back goes to '/'. (LOW) Servings '0', '150' and '' each show 'Le nombre de portions doit être entre 1 et 100.' and send no PATCH. Quantity 'abc' and '1/0' each show 'Quantité invalide pour « farine » (ex. 2, 1,5 ou 1/2).' and send no PATCH. Quantity '1 1/2' with prep 0 and cook 0 sends PATCH quantity:1.5, prep_time:0, cook_time:0. The database confirms this, and reopening the form shows prep '0', cook '0' and qty '1,5'. Regression: saving a new title returns to /recipe/{id} with the new title, which survives a reload. Cancel discards the change and sends no PATCH. No deprecated Expo packages (expo-av, expo-barcode-scanner, expo-background-fetch) were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Edit recipe", "issues": ["The ingredient trash and step tool buttons are still 40x44 (width under 44). This is minor.", "The load-error state has no header or safe-area padding. It is centered and usable, so this is cosmetic only."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_edit_ui_recipe.py"],
+  "action_items": [
+    "Optional/LOW: make iconBtn width 44 in app/edit/[id].tsx:294 to meet the touch target size."
+  ],
+  "critical_code_review_comments": [
+    "edit/[id].tsx:85 still has a fallback `Math.max(1, parseInt0(servings) ?? recipe.servings)`. It cannot be reached because onSave validates first, so it is harmless.",
+    "The query has no retry tweak for 404, so react-query's default 3 retries cause a delay of about 4s before the error shows. This is acceptable, but could use retry: (n, e) => !is404(e)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (all retest items and the regression pass)"},
+  "seed_data_creation": "Temporary recipe TEST_ui_edit_recipe (user_test01) was created with seed_edit_ui_recipe.py add and then deleted by id with del. No other data was touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use python backend/tests/seed_edit_ui_recipe.py add|del. Use web localStorage auth_token=JSON.stringify('test_session_token_123'). The trash button can now be clicked normally. The unknown-id error appears after about 4s because of react-query retries.",
+  "rca_of_issue": ""
+}

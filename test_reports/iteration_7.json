@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 7 tested the 'modifier une recette' feature on the backend and the frontend. BACKEND: 15/15 new tests pass (backend/tests/test_recipe_edit.py). They cover a full edit with GET persistence, title/unit/name/step trimming, null clearing prep_time and cook_time, partial updates keeping other fields, a blank title giving 400 with no change saved, an empty title giving 400/422, blank ingredient names and blank steps being dropped, servings 0/101/-1 giving 422 and 1/100 giving 200, an unknown category giving 400, another user's recipe giving 404 with no change, an unknown id giving 404 and no auth giving 401. The 18 non-AI regression tests in test_recipe_app.py also pass. FRONTEND at 375x667 on web: recipe-edit-button opens /edit/{id} with every field prefilled. An empty title shows edit-error 'Le titre est obligatoire.' and sends no PATCH. The cook input keeps only digits. Adding and removing ingredients works, and step up/down/remove/add work. The PATCH body was correct: '1,5' became 1.5, '1/2' became 0.5, a cleared prep became null, the blank step and the blank-name row were dropped. After saving, the detail screen shows the new title, description, 45 min, servings 2 and ingredients 1½ kg / ½ / TEST_sel. The changes survive a reload. Scaling to 3 servings gives 2¼ kg and ¾. Cook mode shows the edited steps (Étape 1 sur 3, 'Etape B'). Cancel discards the change without a PATCH, and reopening shows '1,5' and '0,5'. Cancel from a deep link goes back to the detail screen. Problems found: (1) on web, the ingredient row overflows and the trash button (edit-ingredient-remove-{i}) is off-screen; (2) the spinner never stops for an unknown or failed recipe; (3) servings over 100 give the generic message 'Une erreur est survenue.'. No deprecated Expo packages were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/recipes/{id}", "issue": "Out-of-range values (servings>100, prep or cook >10000) give a Pydantic 422 whose detail is an array, so the frontend shows the generic message 'Une erreur est survenue.'."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Edit screen ingredient row", "issue": "On web the name TextInput (flex:1) does not shrink below its intrinsic width of 215px, because min-width is auto. The row overflows: at 375px the trash button sits at x=364-404 and cannot be seen or tapped; at 390px it is clipped. Setting minWidth: 0 on the name input fixed it (checked by editing the style in the DOM: name width 143, trash right edge 351). Reference: /app/frontend/app/edit/[id].tsx:180", "testID": "edit-ingredient-remove-{i}", "priority": "HIGH"},
+      {"component": "Edit screen loading", "issue": "/edit/<unknown or failed id> shows edit-loading forever, with no error, retry or close button. The useQuery error state is not handled. Reference: /app/frontend/app/edit/[id].tsx:34-43", "testID": "edit-loading", "priority": "MEDIUM"},
+      {"component": "Edit screen servings", "issue": "Servings 150 can be typed and saving shows the generic 'Une erreur est survenue.'. Clamp to 1-100 on the client or show a specific message.", "testID": "edit-servings-input", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Edit recipe", "issues": ["The step tool buttons and the ingredient trash button are 40x44 (width under 44). This is minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_recipe_edit.py", "/app/backend/tests/seed_edit_ui_recipe.py", "/app/test_reports/pytest/pytest_edit.xml"],
+  "action_items": [
+    "HIGH: add minWidth: 0 to the ingredient name TextInput in app/edit/[id].tsx:180 (the styles.flex1 used there) so the trash button stays on screen on web and narrow devices.",
+    "MEDIUM: handle useQuery isError in EditRecipe and show an error message with a back/retry button instead of an endless spinner.",
+    "LOW: clamp servings to 1-100 (and times to 10000 or less) on the client, or map 422 detail arrays to a readable French message in src/api.ts.",
+    "LOW: prep_time/cook_time of 0 are prefilled as '' (recipe.prep_time ? ... : ''), so saving changes 0 to null. Use `!= null` instead.",
+    "LOW: parseQty silently turns invalid or mixed values ('1 1/2', 'abc', '1/0') into null and the quantity is lost. Consider supporting mixed fractions or warning the user."
+  ],
+  "critical_code_review_comments": [
+    "edit/[id].tsx:56-57 uses a truthy check for the times, so 0 minutes is lost on save.",
+    "edit/[id].tsx:19-26: parseQty does not handle mixed fractions ('1 1/2'). A '/0' value gives Infinity, which is sent as null.",
+    "recipe/[id].tsx: the local servings override state survives an edit. If the user changed servings before editing, the scaling factor afterwards uses the new base servings with the old override. This is minor.",
+    "Backend PATCH: the logic is clean, it uses get_owned to check ownership and excludes _id."
+  ],
+  "updated_files": ["/app/backend/tests/test_recipe_edit.py (new)", "/app/backend/tests/seed_edit_ui_recipe.py (new)"],
+  "success_rate": {"backend": "100% (15/15 new + 18/18 non-AI regression)", "frontend": "~90% (all edit flows work; the ingredient remove button is off-screen on web)"},
+  "seed_data_creation": "Temporary recipe TEST_ui_edit_recipe (user_test01) was inserted for the UI test and then deleted by id. The pytest fixtures create and delete their own TEST_ recipe, user and session. The crêpes recipe was not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run python backend/tests/seed_edit_ui_recipe.py add|del to create or remove the UI test recipe, then go to /recipe/TEST_ui_edit_recipe with localStorage auth_token=JSON 'test_session_token_123'. pytest.ini uses xdist with --dist loadscope, so tests inside one module run in order. On the detail screen, servings-increase sits under the fixed Cuisiner footer: call scroll_into_view_if_needed and click without force, otherwise the click goes to the cook button. On web, edit-ingredient-remove-{i} is off-screen, so use dispatch_event('click').",
+  "rca_of_issue": "Ingredient row overflow: react-native-web renders TextInput as an <input>, whose intrinsic width is about 20ch. With flex:1 and min-width:auto, the flex item cannot shrink below that width, so the 40px trash Pressable is pushed past the 327px content width. Fix: minWidth: 0 on the name input."
+}

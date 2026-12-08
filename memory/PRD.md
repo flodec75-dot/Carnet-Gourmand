@@ -20,6 +20,10 @@ User choices: import via link, pasted text, screenshot/photo; servings adjuster,
 ## Fixes (2026-12-07)
 - Phone Google sign-in hardened: late 401s no longer wipe a new session, stale launch session_id never resent, Android deep-link wait, offline keeps session, queries refetch after sign-in
 
+## Edit recipe (2026-12-07)
+- Edit screen /edit/[id]: title, description, servings, times, ingredients (add/remove), steps (add/remove/reorder); PATCH /api/recipes/{id} extended
+- Expo Go Google redirect fixed (exp://hostUri/--/)
+
 ## Backlog
 - P1: edit recipe text/ingredients manually; store uploaded photo as recipe image (object storage)
 - P1: share-sheet import from Instagram/Facebook apps (needs native build)

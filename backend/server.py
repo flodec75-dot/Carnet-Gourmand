@@ -104,9 +104,15 @@ class Recipe(BaseModel):
 
 
 class RecipeUpdate(BaseModel):
-    title: Optional[str] = None
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    description: Optional[str] = Field(None, max_length=1000)
     category: Optional[str] = None
     favorite: Optional[bool] = None
+    servings: Optional[int] = Field(None, ge=1, le=100)
+    prep_time: Optional[int] = Field(None, ge=0, le=10000)
+    cook_time: Optional[int] = Field(None, ge=0, le=10000)
+    ingredients: Optional[List[Ingredient]] = None
+    steps: Optional[List[str]] = None
 
 
 class SessionIn(BaseModel):
@@ -425,9 +431,21 @@ async def get_recipe(recipe_id: str, request: Request):
 async def update_recipe(recipe_id: str, body: RecipeUpdate, request: Request):
     user = await current_user(request)
     await get_owned(recipe_id, user)
-    changes = body.model_dump(exclude_none=True)
+    changes = body.model_dump(exclude_unset=True)
+    # Times may be cleared explicitly with null; other fields ignore null.
+    changes = {k: v for k, v in changes.items() if v is not None or k in ("prep_time", "cook_time")}
     if "category" in changes and changes["category"] not in CATEGORIES:
         raise HTTPException(400, "Catégorie inconnue")
+    if "title" in changes:
+        changes["title"] = changes["title"].strip()
+        if not changes["title"]:
+            raise HTTPException(400, "Le titre est obligatoire")
+    if "ingredients" in changes:
+        changes["ingredients"] = [
+            {**i, "name": i["name"].strip(), "unit": i["unit"].strip()} for i in changes["ingredients"] if i["name"].strip()
+        ]
+    if "steps" in changes:
+        changes["steps"] = [s.strip() for s in changes["steps"] if s.strip()]
     if changes:
         await db.recipes.update_one({"recipe_id": recipe_id}, {"$set": changes})
     return Recipe(**await get_owned(recipe_id, user)).model_dump()
