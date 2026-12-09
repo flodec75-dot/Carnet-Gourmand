@@ -50,6 +50,9 @@ User choices: import via link, pasted text, screenshot/photo; servings adjuster,
 - Phone SMS via Emergent Clerk (/login-phone, Clerk session exchanged at /api/auth/clerk for app session)
 - In-app camera (expo-camera CameraModal) replaces system camera; native upload no longer re-wraps Blob
 
+## Google native hand-off (2026-12-09)
+- Native Google login redirects to backend /api/auth/return (nonce) -> /api/auth/handoff; app polls /api/auth/handoff/claim. Avoids Expo Go deep-link issue (deployer RCA: zero /auth/session calls in prod)
+
 ## Backlog
 - P1: edit recipe text/ingredients manually; store uploaded photo as recipe image (object storage)
 - P1: share-sheet import from Instagram/Facebook apps (needs native build)

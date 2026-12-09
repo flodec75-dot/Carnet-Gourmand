@@ -1,6 +1,7 @@
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import Constants from "expo-constants";
+import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
@@ -142,43 +143,65 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async () => {
     setError(null);
-    const rawHost = Constants.expoConfig?.hostUri;
-    const hostUri = rawHost?.split("?")[0];
-    // Expo Go dev server: return to exp://<host>/--/ (the custom scheme isn't registered).
-    // Published app in Expo Go (EAS update on u.expo.dev): Linking.createURL keeps the update's
-    // query (channel, runtime) so Expo Go reopens this same app. Installed builds: custom scheme.
-    const redirectUrl =
-      Platform.OS === "web"
-        ? `${window.location.origin}/`
-        : rawHost?.includes("u.expo.dev")
-          ? Linking.createURL("")
-          : hostUri
-            ? `exp://${hostUri}/--/`
-            : Linking.createURL("");
-    console.log("[auth] env", Constants.executionEnvironment, Constants.appOwnership, rawHost, Constants.linkingUri);
-    const authUrl = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
     if (Platform.OS === "web") {
-      window.location.href = authUrl;
+      window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(`${window.location.origin}/`)}`;
       return;
     }
+    const rawHost = Constants.expoConfig?.hostUri;
+    const hostUri = rawHost?.split("?")[0];
+    // Link that brings the user back into this app (Expo Go dev server, published update, or build).
+    const appLink = rawHost?.includes("u.expo.dev") ? Linking.createURL("") : hostUri ? `exp://${hostUri}/--/` : Linking.createURL("");
+    // Google returns to our own backend page (always reachable), which parks the session under a
+    // one-time nonce; the app then claims it. No dependency on Expo Go handling the deep link.
+    const nonce = Crypto.getRandomBytes(24).reduce((s, b) => s + b.toString(16).padStart(2, "0"), "");
+    const redirectUrl = `${BASE_URL}/api/auth/return?nonce=${nonce}&app=${encodeURIComponent(appLink)}`;
+    console.log("[auth] env", Constants.executionEnvironment, rawHost, appLink);
+    const authUrl = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
     captured.current = null;
-    console.log("[auth] redirect", redirectUrl);
     try {
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, appLink);
       console.log("[auth] result", result.type);
       let sid = extractSessionId(result.type === "success" ? result.url : null) || extractSessionId(captured.current);
-      // Android Custom Tabs often report "dismiss" before the deep link event arrives.
-      for (let i = 0; !sid && i < 10; i++) {
-        await new Promise((r) => setTimeout(r, 300));
-        sid = extractSessionId(captured.current);
+      if (sid) {
+        await exchange(sid);
+        return;
       }
-      console.log("[auth] session id found", !!sid);
-      if (sid) await exchange(sid);
+      setSigningIn(true);
+      // Claim the parked session (the page may still be posting it): ~20 s.
+      for (let i = 0; i < 14; i++) {
+        let res: Response | null = null;
+        try {
+          res = await fetch(`${BASE_URL}/api/auth/handoff/claim`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ nonce }),
+          });
+        } catch {
+          res = null; // network blip: try again
+        }
+        if (res?.ok) {
+          const data = await res.json();
+          await signInWithSession(data.session_token, data.user);
+          setSigningIn(false);
+          return;
+        }
+        if (res && res.status !== 404 && res.status !== 502) throw new Error(`claim ${res.status}`);
+        sid = extractSessionId(captured.current);
+        if (sid) {
+          setSigningIn(false);
+          await exchange(sid);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      setSigningIn(false);
+      if (result.type !== "cancel") setError("La connexion n'a pas abouti. Réessayez.");
     } catch (e) {
       console.log("[auth] login error", String(e));
+      setSigningIn(false);
       setError("Erreur de connexion. Veuillez réessayer.");
     }
-  }, [exchange]);
+  }, [exchange, signInWithSession]);
 
   const logout = useCallback(async () => {
     try {

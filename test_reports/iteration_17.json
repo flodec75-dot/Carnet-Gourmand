@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the native Google hand-off (GET /api/auth/return, POST /api/auth/handoff, POST /api/auth/handoff/claim) and ran auth regressions. Backend: the new test_auth_handoff.py passes 27/27. test_auth_session_errors passes 6/6. test_email_auth passes 14/14 when run with -n0; under xdist loadscope, test_login_success fails because the classes depend on each other's order (a test artefact, not an app bug). Return page: it is served as text/html, and the app link is embedded only for exp://, exps:// or carnetgourmand:// links. javascript:alert(1), https://evil.com, links with quotes or </script>, a U+2028 character, an uppercase EXP:// and a missing app value all give an empty string, so there is no XSS. In a 375x667 browser, opening the page with #session_id=TEST_fake_ui POSTs {nonce, session_id} to /api/auth/handoff, shows 'Connexion réussie' with the 'Retourner à l’app' button (href exp://u.expo.dev/abc/--/) and tries to navigate there. Without a session_id it shows 'Connexion impossible' and no button. With a javascript: link the page still succeeds, but no button appears and no dialog opens. Handoff: a bad nonce (non-hex, too short, uppercase, more than 64 chars, empty) gives 400. A missing session_id or one longer than 500 chars gives 400. The first write wins: a second POST does not overwrite, and expires_at is about 10 minutes out. Claim: an unknown nonce gives 404 'En attente' and a bad nonce gives 400. A fake session gives 401 'Session Google invalide' (upstream 404 seen in the backend log), consumes the nonce, and the next claim gives 404. An expired document inserted directly gives 404. The unique nonce index and the TTL index exist. Regressions all pass: /api/auth/session gives 401 for a fake id and for a token value, /me with Bearer works, email register/login works, and the web Google button opens auth.emergentagent.com with redirect = origin + '/'. The phone button is hidden on web, and the library loads with the test token in localStorage. A real Google sign-in on Android Expo Go cannot be automated, so the native polling in auth.tsx login() was only reviewed in code. No deprecated Expo packages found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/handoff/claim", "issue": "find_one_and_delete removes the hand-off before the upstream exchange. If api.emergent.sh fails temporarily (502), the parked session_id is lost. The app then throws 'claim 502' and stops polling, so the user has to sign in with Google again. Possible fix: delete only after auth_session succeeds, or put the document back on 502."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Native Google login polling (src/auth.tsx:169-193)", "issue": "When the user really cancels the Custom Tab (result.type 'cancel'), the app still polls 14 times (about 21 s or more) with the signing-in spinner and offers no way to cancel. Also, one network error during a claim fetch throws and stops all polling instead of retrying.", "affected_testIDs": ["login-google-button"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_auth_handoff.py", "/app/test_reports/pytest/pytest_handoff.xml"],
+  "action_items": [
+    "(Optional) In auth_handoff_claim, keep the hand-off document until auth_session succeeds, or restore it on a 502, so a temporary upstream failure does not lose the login.",
+    "(Optional) In login() polling, catch fetch errors per attempt and retry. Consider showing a cancel option, or polling for less time, when result.type === 'cancel'.",
+    "(Optional) On the return page, call history.replaceState to remove #session_id from the URL after reading it.",
+    "Ask the user to check on a real Android Expo Go phone: sign in with Google, see 'Connexion réussie', go back to the app (or close the tab), and the app should sign in within about 20 s."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 962 lines (over 700). Consider splitting the auth routes into their own module.",
+    "The return page accepts any nonce. An attacker could build a Google link whose redirect is the return page with the attacker's own nonce, and claim the victim's session if the victim signs in. The same risk already exists because auth.emergentagent.com accepts any redirect, so this adds little new risk, but it should be documented.",
+    "The XSS protection works: the regex blocks whitespace, quotes and angle brackets, and json.dumps (ensure_ascii) escapes the value."
+  ],
+  "updated_files": ["/app/backend/tests/test_auth_handoff.py (new)"],
+  "success_rate": {"backend": "100% (27/27 new + 20/20 regression)", "frontend": "100% (return page OK/fail/XSS states, Google redirect, library load)"},
+  "seed_data_creation": "No permanent seed data. The TEST_ auth_handoffs documents and the TEST email user were deleted by id/nonce (0 TEST_ handoffs remain).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && python -m pytest tests/test_auth_handoff.py. test_email_auth.py needs -n0 because pytest.ini adds xdist loadscope and its classes depend on order. The return page JS sends POST /api/auth/handoff even for fake session ids, which is expected because validation happens at claim.",
+  "rca_of_issue": "Native Google sign-in no longer depends on Expo Go handling the exp:// deep link. The session is parked on the backend under the nonce and claimed by polling. The backend side of this is verified, but whether it works on the user's real device is unverified until a manual test."
+}
