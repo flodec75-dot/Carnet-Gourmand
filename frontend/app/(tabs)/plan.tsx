@@ -123,7 +123,7 @@ export default function PlanScreen() {
                         {list.map((e) => (
                           <View key={e.entry_id} style={styles.entry} testID={`plan-entry-${e.entry_id}`}>
                             <Pressable style={styles.entryMain} onPress={() => router.push(`/recipe/${e.recipe_id}`)}>
-                              <Image source={recipeImageSource(e.image_url)} style={styles.thumb} contentFit="cover" />
+                              <Image source={recipeImageSource(e.image_url, e.category)} style={styles.thumb} contentFit="cover" />
                               <Text style={styles.entryTitle} numberOfLines={2}>{e.recipe_title}</Text>
                             </Pressable>
                             <Pressable testID={`plan-entry-remove-${e.entry_id}`} onPress={() => remove.mutate(e.entry_id)} style={styles.iconBtn}>
@@ -199,7 +199,7 @@ function RecipePicker({ visible, busy, onClose, onPick }: { visible: boolean; bu
               ListEmptyComponent={<Text style={[styles.muted, { padding: spacing.lg }]}>Aucune recette.</Text>}
               renderItem={({ item }) => (
                 <Pressable testID={`plan-picker-item-${item.recipe_id}`} onPress={() => onPick(item)} style={styles.pickRow}>
-                  <Image source={recipeImageSource(item.image_url)} style={styles.thumb} contentFit="cover" />
+                  <Image source={recipeImageSource(item.image_url, item.category)} style={styles.thumb} contentFit="cover" />
                   <Text style={styles.entryTitle} numberOfLines={2}>{item.title}</Text>
                 </Pressable>
               )}

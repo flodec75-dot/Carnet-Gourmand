@@ -41,7 +41,7 @@ export type ShoppingItem = {
   recipe_title: string | null;
   checked: boolean;
 };
-export type PlanEntry = { entry_id: string; date: string; meal: "midi" | "soir"; recipe_id: string; recipe_title: string; image_url: string | null };
+export type PlanEntry = { entry_id: string; date: string; meal: "midi" | "soir"; recipe_id: string; recipe_title: string; image_url: string | null; category?: string | null };
 
 /** Local date as YYYY-MM-DD (no timezone shift). */
 export const isoDate = (d: Date) =>
@@ -54,6 +54,17 @@ export type User = { user_id: string; email: string; name?: string; picture?: st
 export const CATEGORIES = ["Apéritif", "Entrée", "Plat", "Dessert", "Boisson", "Petit-déjeuner", "Autre"];
 export const PLACEHOLDER_IMAGE =
   "https://images.unsplash.com/photo-1559811814-e2c57b5e69df?crop=entropy&cs=srgb&fm=jpg&q=70&w=900";
+
+const unsplash = (id: string) => `https://images.unsplash.com/photo-${id}?crop=entropy&cs=srgb&fm=jpg&q=70&w=900`;
+/** Default picture per category, used when a recipe has no photo of its own. */
+const CATEGORY_IMAGES: Record<string, string> = {
+  "Apéritif": unsplash("1541529086526-db283c563270"),
+  "Entrée": unsplash("1512621776951-a57141f2eefd"),
+  Plat: unsplash("1504674900247-0877df9cc836"),
+  Dessert: unsplash("1488477181946-6428a0291777"),
+  Boisson: unsplash("1544145945-f90425340c7e"),
+  "Petit-déjeuner": unsplash("1484723091739-30a097e8f929"),
+};
 
 export class AuthError extends Error {}
 
@@ -109,8 +120,8 @@ export async function uploadRecipePhoto(recipeId: string, file: LocalFile & { ba
 }
 
 /** Image source for a recipe: stored photos need auth (header on native, ?auth= on web). */
-export function recipeImageSource(url: string | null | undefined) {
-  if (!url) return { uri: PLACEHOLDER_IMAGE };
+export function recipeImageSource(url: string | null | undefined, category?: string | null) {
+  if (!url) return { uri: (category && CATEGORY_IMAGES[category]) || PLACEHOLDER_IMAGE };
   if (!url.startsWith("/api/")) return { uri: url };
   if (Platform.OS === "web") return { uri: `${BASE_URL}${url}?auth=${encodeURIComponent(token ?? "")}` };
   return { uri: `${BASE_URL}${url}`, headers: { Authorization: `Bearer ${token ?? ""}` } };

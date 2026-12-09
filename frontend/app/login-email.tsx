@@ -104,6 +104,12 @@ export default function LoginEmailScreen() {
 
         {error && <Text style={styles.error} testID="email-error">{error}</Text>}
 
+        {mode === "login" && (
+          <Pressable testID="email-forgot-button" onPress={() => router.push("/login-reset")} style={styles.forgot}>
+            <Text style={styles.forgotText}>Mot de passe oublié ?</Text>
+          </Pressable>
+        )}
+
         <Pressable testID="email-submit-button" onPress={submit} disabled={!valid || busy} style={[styles.primary, (!valid || busy) && { opacity: 0.5 }]}>
           {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>{mode === "login" ? "Se connecter" : "Créer mon compte"}</Text>}
         </Pressable>
@@ -125,6 +131,8 @@ const useStyles = makeStyles((c) => ({
   pwRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.md },
   eye: { width: 48, height: 56, alignItems: "center", justifyContent: "center" },
   error: { fontFamily: fonts.medium, fontSize: 14, color: c.error, marginTop: spacing.md },
+  forgot: { height: 44, justifyContent: "center", alignSelf: "flex-end" },
+  forgotText: { fontFamily: fonts.bold, fontSize: 14, color: c.brandPrimary },
   primary: { height: 56, borderRadius: radius.lg, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center", marginTop: spacing.xl },
   primaryText: { fontFamily: fonts.bold, fontSize: 16, color: c.onBrandPrimary },
 }));

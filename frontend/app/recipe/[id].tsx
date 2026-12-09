@@ -119,7 +119,7 @@ export default function RecipeDetail() {
     <View style={styles.root} testID="recipe-detail-screen">
       <KeyboardAwareScrollView bottomOffset={120} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 140 }}>
         <View style={styles.hero}>
-          <Image source={recipeImageSource(recipe.image_url)} style={StyleFill} contentFit="cover" transition={300} />
+          <Image source={recipeImageSource(recipe.image_url, recipe.category)} style={StyleFill} contentFit="cover" transition={300} />
           <LinearGradient colors={["rgba(28,27,26,0.35)", "transparent", colors.surfaceInverse]} locations={[0, 0.35, 1]} style={StyleFill} />
           <View style={[styles.heroBar, { top: insets.top + spacing.sm }]}>
             <Pressable testID="recipe-back-button" onPress={goBack} style={styles.roundBtn}>

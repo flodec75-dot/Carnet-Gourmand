@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
@@ -22,6 +23,22 @@ export default function Profile() {
   const router = useRouter();
   const sub = useSubscription();
   const { data: usage } = useQuery({ queryKey: ["usage"], queryFn: () => api<{ ai_imports: number }>("/usage") });
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api("/auth/account", { method: "DELETE" });
+      setConfirmDelete(false);
+      await logout();
+    } catch (e: any) {
+      setDeleteError(e?.message || "La suppression a échoué. Réessayez.");
+      setDeleting(false);
+    }
+  };
 
   return (
     <ScrollView
@@ -77,6 +94,29 @@ export default function Profile() {
         <Feather name="log-out" size={18} color={colors.error} />
         <Text style={styles.logoutText}>Se déconnecter</Text>
       </Pressable>
+
+      <Pressable testID="profile-delete-account-button" onPress={() => { setDeleteError(null); setConfirmDelete(true); }} style={styles.deleteBtn}>
+        <Text style={styles.deleteText}>Supprimer mon compte</Text>
+      </Pressable>
+
+      <Modal visible={confirmDelete} transparent animationType="fade" onRequestClose={() => setConfirmDelete(false)}>
+        <View style={styles.backdrop}>
+          <View style={styles.dialog} testID="delete-account-dialog">
+            <Text style={styles.dialogTitle}>Supprimer votre compte ?</Text>
+            <Text style={styles.dialogBody}>
+              Vos recettes, photos, notes, planning et liste de courses seront définitivement effacés. Cette action est irréversible.
+              {sub.isSubscribed ? "\n\nVotre abonnement Pro n’est pas annulé automatiquement : résiliez-le dans les réglages de l’App Store ou de Google Play." : ""}
+            </Text>
+            {deleteError && <Text style={styles.deleteError} testID="delete-account-error">{deleteError}</Text>}
+            <Pressable testID="delete-account-confirm" onPress={deleteAccount} disabled={deleting} style={styles.dangerBtn}>
+              {deleting ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.dangerText}>Supprimer définitivement</Text>}
+            </Pressable>
+            <Pressable testID="delete-account-cancel" onPress={() => setConfirmDelete(false)} style={styles.cancelBtn}>
+              <Text style={styles.cancelText}>Annuler</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -98,6 +138,17 @@ const useStyles = makeStyles((c) => ({
   statLabel: { fontFamily: fonts.medium, fontSize: 14, color: c.muted },
   logout: { marginTop: spacing.xl, height: 52, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
   logoutText: { fontFamily: fonts.bold, fontSize: 15, color: c.error },
+  deleteBtn: { height: 44, alignItems: "center", justifyContent: "center", marginTop: spacing.md },
+  deleteText: { fontFamily: fonts.medium, fontSize: 14, color: c.muted, textDecorationLine: "underline" },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", padding: spacing.xl },
+  dialog: { backgroundColor: c.surfaceSecondary, borderRadius: radius.lg, padding: spacing.xl },
+  dialogTitle: { fontFamily: fonts.displayBold, fontSize: 28, color: c.onSurface },
+  dialogBody: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: c.muted, marginVertical: spacing.md },
+  deleteError: { fontFamily: fonts.medium, fontSize: 14, color: c.error, marginBottom: spacing.sm },
+  dangerBtn: { height: 52, borderRadius: radius.lg, backgroundColor: c.error, alignItems: "center", justifyContent: "center" },
+  dangerText: { fontFamily: fonts.bold, fontSize: 16, color: c.onBrandPrimary },
+  cancelBtn: { height: 44, alignItems: "center", justifyContent: "center", marginTop: spacing.sm },
+  cancelText: { fontFamily: fonts.bold, fontSize: 15, color: c.onSurface },
   subCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.xl, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: c.brandTertiary },
   subTitle: { fontFamily: fonts.bold, fontSize: 16, color: c.onSurface },
   subLink: { fontFamily: fonts.bold, fontSize: 14, color: c.brandPrimary },

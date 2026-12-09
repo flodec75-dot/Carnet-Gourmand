@@ -53,6 +53,11 @@ User choices: import via link, pasted text, screenshot/photo; servings adjuster,
 ## Google native hand-off (2026-12-09)
 - Native Google login redirects to backend /api/auth/return (nonce) -> /api/auth/handoff; app polls /api/auth/handoff/claim. Avoids Expo Go deep-link issue (deployer RCA: zero /auth/session calls in prod)
 
+## Account features (2026-12-09)
+- Forgot password: /api/auth/forgot (6-digit code via Emergent managed email, 60s + 5/day per address, no enumeration) + /api/auth/reset; screen /login-reset
+- Delete account: DELETE /api/auth/account (data removed, files soft-deleted, Clerk user removed); profile button + confirm dialog
+- Category default images (recipeImageSource(url, category))
+
 ## Backlog
 - P1: edit recipe text/ingredients manually; store uploaded photo as recipe image (object storage)
 - P1: share-sheet import from Instagram/Facebook apps (needs native build)

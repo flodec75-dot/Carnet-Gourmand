@@ -29,7 +29,15 @@ from starlette.concurrency import run_in_threadpool
 from emergentintegrations.llm.chat import ImageContent, LlmChat, UserMessage
 from storage import APP_NAME, get_object, put_object
 import bcrypt
+import hashlib
+import secrets
+from html import escape
 import requests
+
+try:
+    from backend.emailer import send_email
+except ModuleNotFoundError:
+    from emailer import send_email
 
 try:  # launched as `backend.server`
     from backend.clerk_auth import clerk_router, require_user
@@ -55,6 +63,10 @@ INDEXES: dict[str, list[IndexModel]] = {
     "meal_plan": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date")],
     "auth_handoffs": [
         IndexModel([("nonce", ASCENDING)], name="nonce", unique=True),
+        IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0),
+    ],
+    "password_resets": [
+        IndexModel([("email", ASCENDING)], name="email", unique=True),
         IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0),
     ],
     "user_sessions": [
@@ -197,6 +209,106 @@ async def auth_login(body: LoginIn):
             raise HTTPException(401, "Ce compte utilise la connexion Google ou téléphone.")
         raise HTTPException(401, "E-mail ou mot de passe incorrect.")
     return {"session_token": await new_session(user["user_id"]), "user": public_user(user)}
+
+
+class ForgotIn(BaseModel):
+    email: str = Field(..., max_length=200)
+
+
+class ResetIn(BaseModel):
+    email: str = Field(..., max_length=200)
+    code: str = Field(..., min_length=6, max_length=6)
+    password: str = Field(..., min_length=8, max_length=200)
+
+
+def _code_hash(email: str, code: str) -> str:
+    return hashlib.sha256(f"{email}:{code}".encode()).hexdigest()
+
+
+@api.post("/auth/forgot")
+async def auth_forgot(body: ForgotIn):
+    """Email a 6-digit code. Always answers ok so nobody can probe which addresses have an account."""
+    email = body.email.strip().lower()
+    user = await db.users.find_one({"email": email}, {"_id": 0, "user_id": 1, "name": 1})
+    if not user:
+        return {"ok": True}
+    now = datetime.now(timezone.utc)
+    last = await db.password_resets.find_one({"email": email}, {"_id": 0})
+    today = now.date().isoformat()
+    sends_today = (last or {}).get("sends", 0) if (last or {}).get("day") == today else 0
+    if last and last["created_at"].replace(tzinfo=timezone.utc) > now - timedelta(seconds=60):
+        return {"ok": True}  # a code was just sent; same answer as for any address
+    if sends_today >= 5:
+        return {"ok": True}  # daily cap per address against code guessing
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    name = escape(user.get("name") or "")
+    html = (
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FBF8F3">'
+        '<tr><td style="padding:32px 24px;font-family:Arial,sans-serif;color:#1C1B1A">'
+        f'<p style="font-size:16px">Bonjour {name},</p>'
+        '<p style="font-size:16px">Voici votre code pour choisir un nouveau mot de passe dans l’app Carnet Gourmand :</p>'
+        f'<p style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#D46B53">{code}</p>'
+        '<p style="font-size:14px;color:#6B645C">Saisissez-le dans l’app. Il est valable 15 minutes. '
+        'Si vous n’avez rien demandé, ignorez cet e-mail : votre mot de passe ne change pas.</p>'
+        '<p style="font-size:12px;color:#8A837B">Envoyé par Carnet Gourmand. Nous ne vous demanderons jamais '
+        'votre mot de passe par e-mail.</p></td></tr></table>'
+    )
+    await send_email(to=[email], subject="Votre code Carnet Gourmand", html=html)
+    # Stored only once the email is accepted, so a failed send never blocks a retry.
+    await db.password_resets.update_one(
+        {"email": email},
+        {"$set": {"email": email, "code_hash": _code_hash(email, code), "attempts": 0, "created_at": now,
+                  "expires_at": now + timedelta(minutes=15), "day": today, "sends": sends_today + 1}},
+        upsert=True,
+    )
+    return {"ok": True}
+
+
+@api.post("/auth/reset")
+async def auth_reset(body: ResetIn):
+    email = body.email.strip().lower()
+    doc = await db.password_resets.find_one({"email": email}, {"_id": 0})
+    bad = HTTPException(400, "Code incorrect ou expiré.")
+    if not doc or doc["expires_at"].replace(tzinfo=timezone.utc) < datetime.now(timezone.utc) or doc.get("attempts", 0) >= 5:
+        raise bad
+    if not secrets.compare_digest(doc["code_hash"], _code_hash(email, body.code.strip())):
+        await db.password_resets.update_one({"email": email}, {"$inc": {"attempts": 1}})
+        raise bad
+    user = await db.users.find_one({"email": email}, {"_id": 0})
+    if not user:
+        raise bad
+    pw_hash = await asyncio.to_thread(lambda: bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode())
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"password_hash": pw_hash, "email_verified": True}})
+    await db.password_resets.delete_one({"email": email})
+    await db.user_sessions.delete_many({"user_id": user["user_id"]})  # sign out everywhere else
+    user = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0, "password_hash": 0})
+    return {"session_token": await new_session(user["user_id"]), "user": user}
+
+
+@api.delete("/auth/account")
+async def auth_delete_account(request: Request):
+    """Delete the signed-in user's account and all their data (explicit, confirmed user action)."""
+    user = await current_user(request)
+    uid = user["user_id"]
+    await db.files.update_many({"owner_id": uid}, {"$set": {"is_deleted": True}})
+    for coll in ("recipes", "shopping", "meal_plan", "user_sessions"):
+        await db[coll].delete_many({"user_id": uid})
+    if user.get("email"):
+        await db.password_resets.delete_many({"email": user["email"]})
+    await db.users.delete_one({"user_id": uid})
+    if user.get("external_id"):  # phone account: remove it on Clerk's side too
+        try:
+            await asyncio.to_thread(
+                lambda: requests.delete(
+                    f"https://api.clerk.com/v1/users/{user['external_id']}",
+                    headers={"Authorization": f"Bearer {os.environ['CLERK_SECRET_KEY']}", "User-Agent": "carnet-gourmand"},
+                    timeout=10,
+                )
+            )
+        except Exception as exc:
+            logger.warning("clerk user delete failed: %s", exc)
+    logger.info("account deleted: %s", uid)
+    return {"ok": True}
 
 
 @api.post("/auth/clerk")
@@ -919,6 +1031,7 @@ class PlanEntry(BaseModel):
     recipe_id: str
     recipe_title: str
     image_url: Optional[str] = None
+    category: Optional[str] = None
     created_at: str
 
 
@@ -942,13 +1055,13 @@ async def list_plan(request: Request, start: str, days: int = 7):
     ).sort("created_at", 1).to_list(500)
     # Keep title/photo in sync with the recipe.
     ids = list({d["recipe_id"] for d in docs})
-    recipes = {r["recipe_id"]: r async for r in db.recipes.find({"recipe_id": {"$in": ids}, "user_id": user["user_id"]}, {"_id": 0, "recipe_id": 1, "title": 1, "image_url": 1})}
+    recipes = {r["recipe_id"]: r async for r in db.recipes.find({"recipe_id": {"$in": ids}, "user_id": user["user_id"]}, {"_id": 0, "recipe_id": 1, "title": 1, "image_url": 1, "category": 1})}
     out = []
     for d in docs:
         r = recipes.get(d["recipe_id"])
         if not r:
             continue
-        d["recipe_title"], d["image_url"] = r["title"], r.get("image_url")
+        d["recipe_title"], d["image_url"], d["category"] = r["title"], r.get("image_url"), r.get("category")
         out.append(PlanEntry(**d).model_dump())
     return out
 
