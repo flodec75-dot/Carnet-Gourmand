@@ -44,6 +44,12 @@ User choices: import via link, pasted text, screenshot/photo; servings adjuster,
 ## Image import fix (2026-12-09)
 - HEIC support (pillow-heif), to_jpeg in thread; device-side JPEG re-encode (expo-image-manipulator, src/utils/image.ts prepareImage); photo-sheet hides Modal before iOS picker; picker try/catch errors
 
+## Auth + device fixes (2026-12-09)
+- Google redirect in published Expo Go (hostUri u.expo.dev) uses Linking.createURL (deployer RCA)
+- Email+password (/api/auth/register|login, bcrypt, 30-day sessions); Google sign-in on same email drops unverified password + sessions
+- Phone SMS via Emergent Clerk (/login-phone, Clerk session exchanged at /api/auth/clerk for app session)
+- In-app camera (expo-camera CameraModal) replaces system camera; native upload no longer re-wraps Blob
+
 ## Backlog
 - P1: edit recipe text/ingredients manually; store uploaded photo as recipe image (object storage)
 - P1: share-sheet import from Instagram/Facebook apps (needs native build)

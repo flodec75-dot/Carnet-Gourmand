@@ -42,9 +42,9 @@ export async function toFormDataPart(file: LocalFile): Promise<Blob> {
     const type = file.mimeType || blob.type;
     return type && type !== blob.type ? new Blob([blob], { type }) : blob;
   }
-  // Native: read the local file through expo/fetch (never the RN fetch) and append the Blob.
-  const blob = await (await expoFetch(file.uri)).blob();
-  return file.mimeType && file.mimeType !== blob.type ? new Blob([blob], { type: file.mimeType }) : blob;
+  // Native: read the local file through expo/fetch (never the RN fetch) and append the Blob as is.
+  // Re-wrapping it in `new Blob([...])` corrupts it on a phone (the server gets unreadable bytes).
+  return await (await expoFetch(file.uri)).blob();
 }
 
 export async function uploadForm(url: string, opts: UploadOptions): Promise<Response> {

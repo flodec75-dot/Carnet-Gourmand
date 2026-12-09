@@ -70,7 +70,15 @@
           ],
           "iosShareExtensionName": "Carnet Gourmand"
         }
-      ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Photographiez une recette pour l'importer",
+          "recordAudioAndroid": false
+        }
+      ],
+      "@clerk/expo"
     ],
     "experiments": {
       "typedRoutes": true

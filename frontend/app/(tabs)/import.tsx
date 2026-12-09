@@ -10,6 +10,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 
 import { Recipe, api, uploadRecipeImage } from "@/src/api";
 import { toSharedPayload } from "@/src/share-intent";
+import { CameraModal } from "@/src/components/camera-modal";
 import { prepareImage } from "@/src/utils/image";
 import { FREE_AI_IMPORTS, useSubscription } from "@/src/revenuecat";
 import { useShareIntentContext } from "expo-share-intent";
@@ -69,14 +70,10 @@ export default function ImportScreen() {
   const canSubmit =
     !loading && ((mode === "url" && url.trim().length > 5) || (mode === "text" && text.trim().length > 20) || (mode === "photo" && !!photo));
 
+  const [showCamera, setShowCamera] = useState(false);
   const launchCamera = async () => {
-    try {
-      const res = await ImagePicker.launchCameraAsync({ quality: 0.8, mediaTypes: ["images"] });
-      if (!res.canceled) setPhoto(res.assets[0]);
-    } catch (e: any) {
-      console.warn("[import] camera failed", e);
-      setError("Impossible d'ouvrir l'appareil photo. " + (e?.message ?? ""));
-    }
+    setError(null);
+    setShowCamera(true);
   };
 
   const takePhoto = async () => {
@@ -329,6 +326,14 @@ export default function ImportScreen() {
           )}
         </Pressable>
       </KeyboardAwareScrollView>
+      <CameraModal
+        visible={showCamera}
+        onClose={() => setShowCamera(false)}
+        onCapture={(p) => {
+          setShowCamera(false);
+          setPhoto(p as ImagePicker.ImagePickerAsset);
+        }}
+      />
     </View>
   );
 }

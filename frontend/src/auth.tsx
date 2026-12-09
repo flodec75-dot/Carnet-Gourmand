@@ -28,6 +28,7 @@ type AuthState = {
   error: string | null;
   login: () => Promise<void>;
   logout: () => Promise<void>;
+  signInWithSession: (sessionToken: string, user: User) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -52,6 +53,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
+  const signInWithSession = useCallback(async (sessionToken: string, u: User) => {
+    await storage.secureSet(TOKEN_KEY, sessionToken);
+    await storage.setItem(USER_KEY, JSON.stringify(u));
+    setAuthToken(sessionToken);
+    queryClient.clear();
+    setUser(u);
+  }, []);
+
   const exchange = useCallback(async (sessionId: string, silent = false): Promise<boolean> => {
     if (sentSessionIds.has(sessionId)) return false;
     sentSessionIds.add(sessionId);
@@ -66,11 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       if (!res.ok) throw new Error(`exchange failed ${res.status}`);
       const data = await res.json();
-      await storage.secureSet(TOKEN_KEY, data.session_token);
-      await storage.setItem(USER_KEY, JSON.stringify(data.user));
-      setAuthToken(data.session_token);
-      queryClient.clear();
-      setUser(data.user);
+      await signInWithSession(data.session_token, data.user);
       console.log("[auth] signed in", data.user?.email);
       if (Platform.OS === "web" && typeof window !== "undefined") {
         window.history.replaceState(window.history.state, "", `${window.location.pathname}`);
@@ -84,7 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setSigningIn(false);
     }
-  }, []);
+  }, [signInWithSession]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -137,16 +142,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async () => {
     setError(null);
-    const hostUri = Constants.expoConfig?.hostUri?.split("?")[0];
-    // While served from a dev server / Expo Go, the custom scheme isn't registered:
-    // Google must return to exp://<host>/--/. Installed builds have no hostUri.
+    const rawHost = Constants.expoConfig?.hostUri;
+    const hostUri = rawHost?.split("?")[0];
+    // Expo Go dev server: return to exp://<host>/--/ (the custom scheme isn't registered).
+    // Published app in Expo Go (EAS update on u.expo.dev): Linking.createURL keeps the update's
+    // query (channel, runtime) so Expo Go reopens this same app. Installed builds: custom scheme.
     const redirectUrl =
       Platform.OS === "web"
         ? `${window.location.origin}/`
-        : hostUri
-          ? `exp://${hostUri}/--/`
-          : Linking.createURL("");
-    console.log("[auth] env", Constants.executionEnvironment, Constants.appOwnership, hostUri);
+        : rawHost?.includes("u.expo.dev")
+          ? Linking.createURL("")
+          : hostUri
+            ? `exp://${hostUri}/--/`
+            : Linking.createURL("");
+    console.log("[auth] env", Constants.executionEnvironment, Constants.appOwnership, rawHost, Constants.linkingUri);
     const authUrl = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
     if (Platform.OS === "web") {
       window.location.href = authUrl;
@@ -179,7 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearSession]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, signingIn, error, login, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, loading, signingIn, error, login, logout, signInWithSession }}>{children}</AuthContext.Provider>
   );
 }
 

@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the new email/password auth, the Clerk phone exchange and regressions for image import and recipe photo upload. Backend: 14/14 new email-auth tests pass, plus 20/20 regression tests (auth_session_errors, recipe_photo). A real Clerk dev-instance JWT was exchanged at POST /api/auth/clerk: it returned 200 with user phone=+12015550142 and auth_provider=clerk_phone, /me worked, the user had 0 recipes, and a repeat exchange gave the same user_id. Frontend web (375x667): the login screen shows the Google and E-mail buttons (the phone button is hidden). Register, library, logout, wrong-password error, login again and the back button all work. Photo import with a JPEG went through /api/import/image 200 to the recipe detail page, and the photo-sheet gallery upload returned 200. The Google button opens auth.emergentagent.com. Fixed one bug: /api/auth/session returned the raw user doc, which would leak password_hash when a password user signs in with Google. No deprecated Expo packages found. Native-only changes were reviewed in code only: CameraModal, native upload Blob, Expo Go Google redirect, phone SMS screen.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/session", "issue": "Returned the raw users doc, so password_hash leaked if an email-registered user later signed in with Google using the same email. FIXED by T1: projection now excludes password_hash (server.py:288)."},
+      {"endpoint": "POST /api/auth/register + /api/auth/session", "issue": "Account pre-hijacking risk. Register does not verify the email, and Google sign-in merges into an existing user by email while leaving its password_hash valid. Someone can register victim@gmail.com with a password; when the real owner later signs in with Google, both share the account. Also, the Google email is not lowercased (server.py:270), but register lowercases."},
+      {"endpoint": "users collection", "issue": "No index on users.external_id, which /api/auth/clerk looks up (server.py:199). Minor performance issue."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Login stack after logout", "issue": "After logout, 2 instances of login-screen are mounted in the DOM (one hidden). Nothing is broken visually, but duplicate testIDs make selectors ambiguous, and the old screen probably stays in history.", "testID": "login-screen", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "CameraModal ready state", "issue": "`ready` is never reset when the modal closes or the camera flips. When the modal reopens, the CameraView remounts but the shutter is already enabled before onCameraReady, so takePictureAsync can fail and show the error. Reference: /app/frontend/src/components/camera-modal.tsx:21"},
+      {"component": "Image size on device", "issue": "Gallery and camera images are uploaded at full resolution (quality 0.7–0.8 only). expo-image-manipulator is installed but not used in import or photo-sheet. Large phone photos make the upload slow, and the backend limit is 15 MB. Reference: /app/frontend/app/(tabs)/import.tsx:99, /app/frontend/src/components/photo-sheet.tsx:68"}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_email_auth.py", "/app/backend/tests/clerk_phone_exchange_check.py", "/app/test_reports/pytest/iter16_email_auth.xml"],
+  "action_items": [
+    "Prevent account pre-hijacking: when Google sign-in matches an existing password user that has no verified email, clear password_hash (or require email verification before password login). Lowercase the Google email in /api/auth/session.",
+    "Reset CameraModal `ready` to false when visible becomes false or facing changes.",
+    "Resize/compress picked and captured images (for example to 2048 px long side) with expo-image-manipulator before upload.",
+    "Optional: avoid the duplicate login screen in the stack after logout. Optional: index users.external_id.",
+    "Fix /app/memory/test_credentials.md: Clerk test numbers are +1 (XXX) 555-0100..0199 with a valid area code, e.g. +12015550100, not +15555550100."
+  ],
+  "critical_code_review_comments": [
+    "Native toFormDataPart ignores file.mimeType, so the Blob type may be empty. The backend detects the format from the bytes with PIL, so this is OK.",
+    "In published Expo Go, the Google redirect uses Linking.createURL(\"\"). This cannot be verified on web and needs a manual device test.",
+    "pytest.ini uses xdist with loadscope. Run sequential auth tests with -n 0, otherwise classes that share module state run on different workers."
+  ],
+  "updated_files": ["/app/backend/server.py (auth_session: exclude password_hash)", "/app/backend/tests/test_email_auth.py", "/app/backend/tests/clerk_phone_exchange_check.py"],
+  "success_rate": {"backend": "100% (34/34 + Clerk exchange script)", "frontend": "100% of requested web flows"},
+  "seed_data_creation": "Created TEST_pw_* and TEST_ui_24d179@example.com users, 1 imported recipe and 1 photo file, and 1 Clerk dev user (+12015550142) with its app user. All were deleted by id.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the email auth tests with `pytest tests/test_email_auth.py -n 0`. For a phone exchange check, run `python tests/clerk_phone_exchange_check.py` (reads CLERK_SECRET_KEY from the backend process env). On web, use `:visible` selectors because duplicate login screens can be mounted. user_test01 has no free imports left; create a fresh email user for AI imports."
+}

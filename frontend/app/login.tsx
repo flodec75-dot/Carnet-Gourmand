@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
@@ -14,6 +15,7 @@ const HERO =
 export default function Login() {
   const insets = useSafeAreaInsets();
   const { login, signingIn, error } = useAuth();
+  const router = useRouter();
   const { colors } = useTheme();
   const styles = useStyles();
 
@@ -54,6 +56,18 @@ export default function Login() {
               </>
             )}
           </Pressable>
+          <View style={styles.altRow}>
+            <Pressable testID="login-email-button" onPress={() => router.push("/login-email")} style={({ pressed }) => [styles.alt, pressed && { opacity: 0.85 }]}>
+              <Feather name="mail" size={18} color={colors.onSurfaceInverse} />
+              <Text style={styles.altText}>E-mail</Text>
+            </Pressable>
+            {Platform.OS !== "web" && (
+              <Pressable testID="login-phone-button" onPress={() => router.push("/login-phone")} style={({ pressed }) => [styles.alt, pressed && { opacity: 0.85 }]}>
+                <Feather name="smartphone" size={18} color={colors.onSurfaceInverse} />
+                <Text style={styles.altText}>Téléphone</Text>
+              </Pressable>
+            )}
+          </View>
         </View>
       </View>
     </View>
@@ -79,5 +93,8 @@ const useStyles = makeStyles((c) => ({
     gap: spacing.sm,
   },
   buttonText: { fontFamily: fonts.bold, fontSize: 16, color: c.onBrandPrimary },
+  altRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
+  alt: { flex: 1, height: 52, borderRadius: radius.lg, borderWidth: 1, borderColor: "rgba(255,255,255,0.5)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
+  altText: { fontFamily: fonts.bold, fontSize: 15, color: c.onSurfaceInverse },
   error: { fontFamily: fonts.medium, color: c.onError, backgroundColor: c.error, padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.md },
 }));

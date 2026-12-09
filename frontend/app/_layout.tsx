@@ -35,7 +35,7 @@ function Gate() {
 
   useEffect(() => {
     if (loading) return;
-    const onLogin = segments[0] === "login";
+    const onLogin = typeof segments[0] === "string" && segments[0].startsWith("login");
     if (!user && !onLogin) router.replace("/login");
     else if (user && onLogin) router.replace("/");
     else if (user && hasShareIntent && (segments as string[])[1] !== "import") router.navigate("/import");

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
 import { fonts, radius, spacing } from "@/src/fonts";
+import { CameraModal } from "@/src/components/camera-modal";
 import { makeStyles, useTheme } from "@/src/theme";
 
 type Props = {
@@ -44,7 +45,12 @@ export function PhotoSheet({ visible, uploading, onClose, onPicked }: Props) {
       setHidden(false);
     }
   };
-  const launchCamera = () => run(() => ImagePicker.launchCameraAsync({ quality: 0.8, mediaTypes: ["images"] }), "l'appareil photo");
+  const [showCamera, setShowCamera] = useState(false);
+  // In-app camera: the system camera app can make Android kill and restart the app.
+  const launchCamera = () => {
+    setPickError(null);
+    setShowCamera(true);
+  };
   const takePhoto = async () => {
     if (Platform.OS === "web") return pick();
     const perm = await ImagePicker.getCameraPermissionsAsync();
@@ -62,7 +68,8 @@ export function PhotoSheet({ visible, uploading, onClose, onPicked }: Props) {
   const pick = () => run(() => ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ["images"] }), "la galerie");
 
   return (
-    <Modal visible={visible && !hidden} transparent animationType="fade" onRequestClose={close}>
+    <>
+    <Modal visible={visible && !hidden && !showCamera} transparent animationType="fade" onRequestClose={close}>
       <Pressable style={styles.backdrop} onPress={uploading ? undefined : close}>
         <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl }]} testID="photo-sheet">
           <Text style={styles.title}>Photo de la recette</Text>
@@ -110,6 +117,15 @@ export function PhotoSheet({ visible, uploading, onClose, onPicked }: Props) {
         </Pressable>
       </Pressable>
     </Modal>
+    <CameraModal
+      visible={visible && showCamera}
+      onClose={() => setShowCamera(false)}
+      onCapture={(p) => {
+        setShowCamera(false);
+        onPicked(p as ImagePicker.ImagePickerAsset);
+      }}
+    />
+    </>
   );
 }
 

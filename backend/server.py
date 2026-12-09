@@ -27,6 +27,13 @@ from starlette.concurrency import run_in_threadpool
 
 from emergentintegrations.llm.chat import ImageContent, LlmChat, UserMessage
 from storage import APP_NAME, get_object, put_object
+import bcrypt
+import requests
+
+try:  # launched as `backend.server`
+    from backend.clerk_auth import clerk_router, require_user
+except ModuleNotFoundError:  # launched from inside backend/ as `server`
+    from clerk_auth import clerk_router, require_user
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -39,7 +46,10 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(level
 logger = logging.getLogger(__name__)
 
 INDEXES: dict[str, list[IndexModel]] = {
-    "users": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True)],
+    "users": [
+        IndexModel([("user_id", ASCENDING)], name="user_id", unique=True),
+        IndexModel([("external_id", ASCENDING)], name="external_id", sparse=True),
+    ],
     "shopping": [IndexModel([("user_id", ASCENDING), ("created_at", ASCENDING)], name="user_created")],
     "meal_plan": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date")],
     "user_sessions": [
@@ -127,6 +137,92 @@ class SessionIn(BaseModel):
     session_id: str
 
 
+class RegisterIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+    email: str = Field(..., min_length=3, max_length=200)
+    password: str = Field(..., min_length=8, max_length=200)
+
+
+class LoginIn(BaseModel):
+    email: str = Field(..., max_length=200)
+    password: str = Field(..., max_length=200)
+
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+async def new_session(user_id: str) -> str:
+    token = f"sess_{uuid.uuid4().hex}{uuid.uuid4().hex}"
+    now = datetime.now(timezone.utc)
+    await db.user_sessions.insert_one(
+        {"session_token": token, "user_id": user_id, "expires_at": now + timedelta(days=30), "created_at": now}
+    )
+    return token
+
+
+def public_user(user: dict) -> dict:
+    return {k: v for k, v in user.items() if k not in ("password_hash", "_id")}
+
+
+@api.post("/auth/register")
+async def auth_register(body: RegisterIn):
+    email = body.email.strip().lower()
+    if not EMAIL_RE.match(email):
+        raise HTTPException(400, "Adresse e-mail invalide.")
+    if await db.users.find_one({"email": email}, {"_id": 0, "user_id": 1}):
+        raise HTTPException(409, "Un compte existe déjà avec cet e-mail. Connectez-vous (ou utilisez Google).")
+    pw_hash = await asyncio.to_thread(lambda: bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode())
+    user = {
+        "user_id": f"user_{uuid.uuid4().hex[:12]}", "email": email, "name": body.name.strip(), "picture": None,
+        "auth_provider": "password", "password_hash": pw_hash, "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.users.insert_one(dict(user))
+    return {"session_token": await new_session(user["user_id"]), "user": public_user(user)}
+
+
+@api.post("/auth/login")
+async def auth_login(body: LoginIn):
+    email = body.email.strip().lower()
+    user = await db.users.find_one({"email": email}, {"_id": 0})
+    ok = False
+    if user and user.get("password_hash"):
+        ok = await asyncio.to_thread(lambda: bcrypt.checkpw(body.password.encode(), user["password_hash"].encode()))
+    if not ok:
+        if user and not user.get("password_hash"):
+            raise HTTPException(401, "Ce compte utilise la connexion Google ou téléphone.")
+        raise HTTPException(401, "E-mail ou mot de passe incorrect.")
+    return {"session_token": await new_session(user["user_id"]), "user": public_user(user)}
+
+
+@api.post("/auth/clerk")
+async def auth_clerk(request: Request):
+    """Phone sign-in: trade a verified Clerk session for the app's own session token."""
+    claims = require_user(request)
+    clerk_id = claims["user_id"]
+    user = await db.users.find_one({"external_id": clerk_id}, {"_id": 0})
+    if not user:
+        phone = None
+        try:
+            r = await asyncio.to_thread(
+                lambda: requests.get(
+                    f"https://api.clerk.com/v1/users/{clerk_id}",
+                    headers={"Authorization": f"Bearer {os.environ['CLERK_SECRET_KEY']}", "User-Agent": "carnet-gourmand"},
+                    timeout=10,
+                )
+            )
+            nums = r.json().get("phone_numbers", []) if r.ok else []
+            phone = next((n["phone_number"] for n in nums if (n.get("verification") or {}).get("status") == "verified"), None)
+        except Exception as exc:
+            logger.warning("clerk user lookup failed: %s", exc)
+        user = {
+            "user_id": f"user_{uuid.uuid4().hex[:12]}", "email": None, "phone": phone, "name": phone or "Mon carnet",
+            "picture": None, "auth_provider": "clerk_phone", "external_id": clerk_id,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.users.insert_one(dict(user))
+    return {"session_token": await new_session(user["user_id"]), "user": public_user(user)}
+
+
 class UrlIn(BaseModel):
     url: str
 
@@ -154,7 +250,7 @@ async def current_user(request: Request, token_override: Optional[str] = None) -
         expires_at = expires_at.replace(tzinfo=timezone.utc)
     if expires_at < datetime.now(timezone.utc):
         raise HTTPException(401, "Session expirée")
-    user = await db.users.find_one({"user_id": sess["user_id"]}, {"_id": 0})
+    user = await db.users.find_one({"user_id": sess["user_id"]}, {"_id": 0, "password_hash": 0})
     if not user:
         raise HTTPException(401, "Utilisateur introuvable")
     return user
@@ -174,16 +270,22 @@ async def auth_session(body: SessionIn, response: Response):
         raise HTTPException(502, "Service de connexion indisponible")
     if not isinstance(data, dict) or not data.get("email") or not data.get("session_token"):
         raise HTTPException(401, "Session Google invalide")
-    email = data["email"]
+    email = data["email"].strip().lower()
     existing = await db.users.find_one({"email": email}, {"_id": 0})
     if existing:
         user_id = existing["user_id"]
-        await db.users.update_one({"user_id": user_id}, {"$set": {"name": data.get("name"), "picture": data.get("picture")}})
+        update: dict = {"$set": {"name": data.get("name"), "picture": data.get("picture"), "email_verified": True}}
+        if existing.get("password_hash") and not existing.get("email_verified"):
+            # Google proves the address belongs to this person; a password set by whoever registered
+            # the (unverified) address first is dropped, and that person's sessions are closed.
+            update["$unset"] = {"password_hash": ""}
+            await db.user_sessions.delete_many({"user_id": user_id})
+        await db.users.update_one({"user_id": user_id}, update)
     else:
         user_id = f"user_{uuid.uuid4().hex[:12]}"
         await db.users.insert_one({
             "user_id": user_id, "email": email, "name": data.get("name"), "picture": data.get("picture"),
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "email_verified": True, "created_at": datetime.now(timezone.utc).isoformat(),
         })
     token = data["session_token"]
     now = datetime.now(timezone.utc)
@@ -192,7 +294,7 @@ async def auth_session(body: SessionIn, response: Response):
         {"$set": {"session_token": token, "user_id": user_id, "expires_at": now + timedelta(days=7), "created_at": now}},
         upsert=True,
     )
-    user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password_hash": 0})
     response.set_cookie("session_token", token, httponly=True, secure=True, samesite="none", path="/", max_age=7 * 24 * 3600)
     return {"session_token": token, "user": user}
 
@@ -393,6 +495,7 @@ async def import_text(body: TextIn, request: Request):
 async def import_image(request: Request, image: UploadFile = File(...)):
     user = await current_user(request)
     raw = await image.read()
+    logger.info("import image: %d bytes, content_type=%s, head=%r", len(raw), image.content_type, raw[:12])
     if len(raw) > 15 * 1024 * 1024:
         raise HTTPException(413, "Image trop lourde (15 Mo maximum).")
     try:
@@ -510,6 +613,7 @@ async def upload_recipe_photo(recipe_id: str, request: Request, image: UploadFil
     user = await current_user(request)
     await get_owned(recipe_id, user)
     raw = await image.read()
+    logger.info("recipe photo: %d bytes, content_type=%s, head=%r", len(raw), image.content_type, raw[:12])
     if len(raw) > 15 * 1024 * 1024:
         raise HTTPException(413, "Image trop lourde (15 Mo maximum).")
     try:
@@ -764,6 +868,7 @@ async def delete_plan(entry_id: str, request: Request):
 
 
 app.include_router(api)
+app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*
 
 app.add_middleware(
     CORSMiddleware,
