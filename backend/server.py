@@ -573,6 +573,30 @@ async def import_image(request: Request, image: UploadFile = File(...)):
     user = await current_user(request)
     raw = await image.read()
     logger.info("import image: %d bytes, content_type=%s, head=%r", len(raw), image.content_type, raw[:12])
+    return await import_image_bytes(user, raw)
+
+
+class ImageB64In(BaseModel):
+    image_b64: str = Field(..., max_length=21_000_000)
+
+
+def decode_b64(s: str) -> bytes:
+    try:
+        return base64.b64decode(s.split(",", 1)[-1] if s.startswith("data:") else s, validate=False)
+    except Exception:
+        raise HTTPException(400, "Image illisible. Essayez une autre photo.")
+
+
+@api.post("/import/image-b64")
+async def import_image_b64(body: ImageB64In, request: Request):
+    """Phones send the photo as base64 JSON: no multipart part that a runtime could mangle."""
+    user = await current_user(request)
+    raw = decode_b64(body.image_b64)
+    logger.info("import image b64: %d bytes, head=%r", len(raw), raw[:12])
+    return await import_image_bytes(user, raw)
+
+
+async def import_image_bytes(user: dict, raw: bytes):
     if len(raw) > 15 * 1024 * 1024:
         raise HTTPException(413, "Image trop lourde (15 Mo maximum).")
     try:
@@ -691,6 +715,19 @@ async def upload_recipe_photo(recipe_id: str, request: Request, image: UploadFil
     await get_owned(recipe_id, user)
     raw = await image.read()
     logger.info("recipe photo: %d bytes, content_type=%s, head=%r", len(raw), image.content_type, raw[:12])
+    return await set_recipe_photo(user, recipe_id, raw, image.filename)
+
+
+@api.post("/recipes/{recipe_id}/photo-b64")
+async def upload_recipe_photo_b64(recipe_id: str, body: ImageB64In, request: Request):
+    user = await current_user(request)
+    await get_owned(recipe_id, user)
+    raw = decode_b64(body.image_b64)
+    logger.info("recipe photo b64: %d bytes, head=%r", len(raw), raw[:12])
+    return await set_recipe_photo(user, recipe_id, raw, "photo.jpg")
+
+
+async def set_recipe_photo(user: dict, recipe_id: str, raw: bytes, filename: Optional[str]):
     if len(raw) > 15 * 1024 * 1024:
         raise HTTPException(413, "Image trop lourde (15 Mo maximum).")
     try:
@@ -710,7 +747,7 @@ async def upload_recipe_photo(recipe_id: str, request: Request, image: UploadFil
         raise HTTPException(502, "L'envoi de la photo a échoué. Réessayez.")
     await db.files.insert_one({
         "id": str(uuid.uuid4()), "owner_id": user["user_id"], "storage_path": result["path"],
-        "original_filename": image.filename, "content_type": "image/jpeg", "size": result.get("size"),
+        "original_filename": filename, "content_type": "image/jpeg", "size": result.get("size"),
         "is_deleted": False, "created_at": datetime.now(timezone.utc).isoformat(),
     })
     old = (await get_owned(recipe_id, user)).get("image_url") or ""

@@ -86,7 +86,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return handle<T>(res, sent);
 }
 
-export async function uploadRecipeImage(file: LocalFile): Promise<Recipe> {
+export async function uploadRecipeImage(file: LocalFile & { base64?: string }): Promise<Recipe> {
+  if (file.base64) return api<Recipe>("/import/image-b64", { method: "POST", body: { image_b64: file.base64 } });
   const sent = token;
   if (!sent) throw new AuthError("Non connecté.");
   const res = await uploadForm(`${BASE_URL}/api/import/image`, {
@@ -96,7 +97,8 @@ export async function uploadRecipeImage(file: LocalFile): Promise<Recipe> {
   return handle<Recipe>(res as unknown as Response, sent);
 }
 
-export async function uploadRecipePhoto(recipeId: string, file: LocalFile): Promise<Recipe> {
+export async function uploadRecipePhoto(recipeId: string, file: LocalFile & { base64?: string }): Promise<Recipe> {
+  if (file.base64) return api<Recipe>(`/recipes/${recipeId}/photo-b64`, { method: "POST", body: { image_b64: file.base64 } });
   const sent = token;
   if (!sent) throw new AuthError("Non connecté.");
   const res = await uploadForm(`${BASE_URL}/api/recipes/${recipeId}/photo`, {

@@ -1,0 +1,33 @@
+{
+  "summary": "Tested the native base64 JSON image routes and checked that the web multipart path still works. Backend: 18/18 new tests in test_image_b64.py pass, and 14/14 in the test_recipe_photo.py regression pass. POST /api/import/image-b64 accepts JPEG, PNG and HEIC, sent both as plain base64 and with a data:image/...;base64, prefix. The structured recipe is saved and can be read back with GET (title Crêpes, farine among the ingredients, at least 2 steps). Error cases: garbage, invalid characters or empty input -> 400 'Image illisible'; no auth -> 401; more than 15 MB decoded -> 413 (the ~20 MB JSON body gets through the ingress). POST /api/recipes/{id}/photo-b64 with JPEG, or HEIC with a data-URI prefix, -> 200; image_url changes and the file is served as image/jpeg (FFD8FF). The previous file returns 404 after replacement. Garbage -> 400, another user's recipe -> 404, no auth -> 401. Multipart /import/image and /recipes/{id}/photo still work. Frontend web (375x667, fresh TEST_ user): in the Import tab, Photo -> gallery file chooser -> preview -> Importer sends multipart POST /api/import/image and opens the recipe 'Crêpes sucrées'. On the recipe page, photo button -> sheet -> gallery sends multipart POST /recipes/{id}/photo; the sheet closes, the new /api/files image renders (naturalWidth 600) and is still there after a reload. The Android Metro bundle builds (HTTP 200, 15.7 MB) and contains the image-b64 path. The real native path (expo-image-manipulator re-encode, base64) cannot be run on web, so it needs a manual check on Android Expo Go after the production deployment.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/import/image-b64, /api/recipes/{id}/photo-b64", "issue": "A body longer than 21,000,000 characters (decoded size above about 15.7 MB) returns a Pydantic 422 with a list detail instead of the French 413 message. Phones cannot reach this because the client re-encodes to a 1600 px JPEG, so this is cosmetic."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_image_b64.py", "/app/backend/tests/seed_b64_ui_user.py", "/app/test_reports/pytest/pytest_iter18.xml"],
+  "action_items": [
+    "Redeploy to production. The user's 'Image illisible' error comes from the production build and backend, which need the new /image-b64 and /photo-b64 routes and the new image.ts.",
+    "Manual check on Android Expo Go: import a gallery photo and a camera photo, and change a recipe photo. The backend log should show 'import image b64: N bytes, head=b'\\xff\\xd8\\xff...''.",
+    "Optional: in prepareImage, skip the first renderAsync when asset.width and asset.height are known. This avoids decoding the full image twice on the phone."
+  ],
+  "critical_code_review_comments": [
+    "decode_b64 uses validate=False, so invalid characters are dropped rather than raising an error. Bad input still ends in a clean 400 because PIL fails to open it. Newlines inside the base64 are also tolerated, which is good.",
+    "The ImageManipulator usage is correct for SDK 52+. The context has no transforms before the first render, so the second render applies only the resize.",
+    "The quota is checked only in the client (the backend only increments ai_imports). This is unchanged and already known."
+  ],
+  "updated_files": ["/app/backend/tests/test_image_b64.py (new)", "/app/backend/tests/seed_b64_ui_user.py (new helper)"],
+  "success_rate": {"backend": "100% (18/18 new + 14/14 regression)", "frontend": "100% (web import photo + recipe photo-sheet gallery upload)"},
+  "seed_data_creation": "Only temporary TEST_b64_* / TEST_b64ui_18 users, sessions, recipes and files were created. All were removed by their unique ids (0 remain). No data belonging to user_test01 was touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && python -m pytest tests/test_image_b64.py -n0 (pytest.ini adds xdist). The test seeds its own fresh TEST_ users, so the client-side quota does not matter. For web UI tests run 'python tests/seed_b64_ui_user.py seed', set localStorage auth_token to JSON.stringify('test_session_TEST_b64ui_18'), and run 'remove' afterwards. The web picker uses a file chooser: use page.expect_file_chooser.",
+  "rca_of_issue": "Native multipart file parts could arrive corrupted, which made PIL fail and return 'Image illisible'. Sending base64 JSON avoids this, and the backend accepts and decodes it correctly. This is verified on the backend only; whether it works on the device is unverified until the manual production test."
+}
