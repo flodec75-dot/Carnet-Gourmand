@@ -58,6 +58,9 @@ User choices: import via link, pasted text, screenshot/photo; servings adjuster,
 - Delete account: DELETE /api/auth/account (data removed, files soft-deleted, Clerk user removed); profile button + confirm dialog
 - Category default images (recipeImageSource(url, category))
 
+## Beta access (2026-12-09)
+- BETA_CODE env (backend/.env, copied to prod on deploy); POST /api/beta/redeem -> users.beta_until +90d; /api/usage beta flag; usePro() (src/pro.ts) = RevenueCat OR beta
+
 ## Backlog
 - P1: edit recipe text/ingredients manually; store uploaded photo as recipe image (object storage)
 - P1: share-sheet import from Instagram/Facebook apps (needs native build)

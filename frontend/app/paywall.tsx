@@ -8,7 +8,8 @@ import { Feather } from "@react-native-vector-icons/feather";
 
 import { api } from "@/src/api";
 import { fonts, radius, spacing } from "@/src/fonts";
-import { FREE_AI_IMPORTS, isTestStore, useSubscription } from "@/src/revenuecat";
+import { FREE_AI_IMPORTS, isTestStore } from "@/src/revenuecat";
+import { usePro } from "@/src/pro";
 import { makeStyles, useTheme } from "@/src/theme";
 
 const PERKS = [
@@ -26,7 +27,7 @@ export default function Paywall() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useStyles();
-  const sub = useSubscription();
+  const sub = usePro();
   const { data: usage } = useQuery({ queryKey: ["usage"], queryFn: () => api<{ ai_imports: number }>("/usage") });
   const [selected, setSelected] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<PurchasesPackage | null>(null);
@@ -79,7 +80,9 @@ export default function Paywall() {
         <Text style={styles.kicker}>CARNET GOURMAND PRO</Text>
         <Text style={styles.title}>Toutes vos recettes, sans limite</Text>
         {sub.isSubscribed ? (
-          <Text style={styles.subtitle} testID="paywall-active">Vous êtes abonné à Pro. Merci !</Text>
+          <Text style={styles.subtitle} testID="paywall-active">
+            {sub.isBeta ? "Vous avez l’accès bêta : toutes les fonctions Pro sont débloquées. Merci de tester !" : "Vous êtes abonné à Pro. Merci !"}
+          </Text>
         ) : (
           <Text style={styles.subtitle} testID="paywall-usage">
             Imports gratuits utilisés : {used} sur {FREE_AI_IMPORTS}. La saisie manuelle reste gratuite.

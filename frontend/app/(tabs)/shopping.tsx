@@ -8,7 +8,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { ShoppingItem, api, formatQty } from "@/src/api";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
-import { useSubscription } from "@/src/revenuecat";
+import { usePro } from "@/src/pro";
 import { makeStyles, useTheme } from "@/src/theme";
 
 export default function ShoppingScreen() {
@@ -17,7 +17,7 @@ export default function ShoppingScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useStyles();
-  const sub = useSubscription();
+  const sub = usePro();
 
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + spacing.lg }]}>

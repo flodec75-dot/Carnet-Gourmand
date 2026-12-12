@@ -1,0 +1,36 @@
+{
+  "summary": "Retest of the iteration 20 beta fixes. Backend: tests/test_beta_access.py has 18 tests and all pass. 6 tests are new: beta_until as a garbage string, as a naive past ISO string, as a Mongo Date (beta true), as a naive future ISO string (beta true), the 429 'Réessayez dans une heure' then the correct code accepted once beta_tries_at is more than 1 hour old, and the behaviour after the window expires. Frontend (390x844, fresh TEST_ beta and free users, /api/usage delayed 5s by route interception): tapping plan-to-shopping-button and recipe-shopping-button during the loading window shows the 'Vérification de votre abonnement…' notice and does not open the paywall. No shopping-locked flash on Courses. Profile: a wrong code shows 'Code bêta invalide.' in the error colour rgb(176,79,79), the same as logout. A beta user sees profile-plan 'Accès bêta Pro' and profile-plan-detail 'Accès bêta jusqu’au 12/03/2027'. Free-user regression passes: PRO badge, paywall from the plan and recipe buttons, shopping-locked, 'Formule gratuite' and '0 / 5 imports gratuits utilisés'. ONE REMAINING BUG: the PRO badge on plan-to-shopping-button still shows for beta users while /usage is loading. It appears on a normal cold load (first sample at about 0ms) and during the whole delay, because plan.tsx:96 renders the badge on !sub.isSubscribed without checking statusLoading.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/beta/redeem", "issue": "When the 1-hour lock window expires, beta_tries is not reset (it stays at 10 or more). The user gets 1 attempt: a wrong code gives 400, and the next try gives 429 again for another hour. The correct code works. This may be acceptable, but it is a strict policy."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Planning plan-to-shopping-button PRO badge", "issue": "A beta user sees the 'PRO' badge while usePro().statusLoading is true. It flashes on every cold load and lasts as long as /api/usage takes. Reference: /app/frontend/app/(tabs)/plan.tsx:96 `{!sub.isSubscribed && <Text style={styles.proBadge}>PRO</Text>}`", "testID": "plan-to-shopping-button", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Planning", "issues": ["The 'Vérification de votre abonnement… réessayez dans un instant.' plan-notice stays on screen after the status has loaded. It only goes away on the next tap. The same applies to recipe-notice."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_beta_access.py", "/app/backend/tests/seed_iter21_beta_ui.py", "/app/test_reports/pytest/pytest_iter21_beta.xml"],
+  "action_items": [
+    "plan.tsx:96: render the PRO badge only when `!sub.statusLoading && !sub.isSubscribed`, so beta users never see it during loading.",
+    "Optional: clear plan-notice and recipe-notice when statusLoading turns false.",
+    "Optional: in beta_redeem, reset beta_tries to 0 (or $set it to 1) when the last try is older than 1 hour, so each window gets a fresh 10 attempts."
+  ],
+  "critical_code_review_comments": [
+    "server.py beta_redeem compares beta_tries_at as a string with an ISO string. If beta_tries_at is ever stored as a Mongo Date (for example by a manual edit), `datetime > str` raises a TypeError and returns 500. usage() already uses the tolerant parsing; reuse it here.",
+    "pro.ts statusLoading logic is correct: the paywall redirects and the locked Courses screen are gated properly during loading."
+  ],
+  "updated_files": ["/app/backend/tests/test_beta_access.py", "/app/backend/tests/seed_iter21_beta_ui.py"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "92% (11/12 checks; PRO badge flash still present)"},
+  "seed_data_creation": "Created TEST_ui21_beta_* and TEST_ui21_free_* users, each with 1 recipe, via seed_iter21_beta_ui.py. Both were deleted through DELETE /api/auth/account. Pytest users are deleted by the fixture. 0 TEST_ users remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `python backend/tests/seed_iter21_beta_ui.py` (writes /tmp/iter21_users.json) and `... cleanup`. To check the race in the UI: page.route('**/api/usage') with a 5s sleep, open /plan as the beta user and sample the plan-to-shopping-button text. It must not contain PRO.",
+  "rca_of_issue": "The PRO badge flash happens because plan.tsx renders the badge from isSubscribed alone. During loading, usePro returns isSubscribed=false (isBeta is still false) together with statusLoading=true. The click handler checks statusLoading, but the badge render does not."
+}

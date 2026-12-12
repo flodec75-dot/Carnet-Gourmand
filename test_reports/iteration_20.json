@@ -1,0 +1,38 @@
+{
+  "summary": "Tested beta-tester Pro access on the backend and the frontend. Backend (tests/test_beta_access.py): all 10 core tests pass. /api/usage returns {ai_imports, beta, beta_until}. Redeem: no auth gives 401, empty code 422, wrong code 400 'Code bêta invalide.', the 11th try after 10 wrong ones gives 429 (also for the correct code), and the correct code in any case or with spaces gives beta true for 90 days. A successful redeem resets beta_tries. An expired beta_until gives beta false. 2 robustness tests fail: a 500 when beta_until is a Mongo Date or an ISO string without a timezone. Frontend (390x844, fresh TEST_ user registered in the UI): the beta input shows for free users, a wrong code shows the error, and the correct code shows 'Accès bêta activé…', profile-plan 'Accès bêta Pro' and hides the input. With beta active, these work: the real Courses list, recipe-shopping-button (recipe-notice '2 ingrédients ajoutés'), plan-to-shopping-button, no import-quota-banner, a text import at ai_imports=5 succeeded (1 AI call), and paywall-active shows the beta text. Regression after expiring beta: shopping-locked, the paywall redirects, the PRO badge, 'Imports gratuits épuisés' and the beta input all come back. One bug: on a cold load usePro reports 'not Pro' until /api/usage returns. In that window a beta user sees the PRO badge, and tapping plan-to-shopping sends them to the paywall. No deprecated Expo packages and no api.revenuecat.com calls found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/usage", "issue": "Returns 500 when users.beta_until is a BSON Date or an ISO string without a timezone, e.g. if the owner edits it in Mongo. server.py:589 calls datetime.fromisoformat(until) on a non-string, or compares a naive datetime with an aware one (TypeError in backend.err.log)."},
+      {"endpoint": "POST /api/beta/redeem", "issue": "The beta_tries lockout never expires. It only resets after a successful redeem, and the 429 blocks the correct code too. A tester who makes 10 typos is locked out until someone edits Mongo. Consider a time window, e.g. reset after 1 hour."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "usePro (src/pro.ts)", "issue": "Race: statusLoading = isBeta ? false : sub.statusLoading ignores the pending /api/usage query. On a cold load of /plan the PRO badge showed at t=0 and was gone by about 1 s. A tap during that window sent the beta user to /paywall (reproduced). The same window affects shopping-locked (a flash of the locked screen), recipe-shopping-button (to the paywall) and import submit (paywall if ai_imports>=5).", "testID": "plan-to-shopping-button", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Profile", "issues": ["The profile-beta-message error 'Code bêta invalide.' uses the same muted grey as the email text. It should use the error colour.", "The beta code field has no title or helper text. Only a placeholder explains it.", "Beta expiry (beta_until) is not shown anywhere. 'Accès bêta Pro – jusqu’au …' would help testers."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_beta_access.py", "/app/test_reports/pytest/pytest_beta.xml"],
+  "action_items": [
+    "src/pro.ts: const usageQ = useUsage(); set statusLoading: isBeta ? false : (sub.statusLoading || (usageQ.isPending && !usageQ.isError)). The screens already handle statusLoading, so this removes the PRO badge flash and the wrong paywall redirects for beta users.",
+    "server.py usage(): if beta_until is a datetime use it, if it is a str parse it; if tzinfo is None set it to UTC; wrap this in try/except and treat a bad value as beta false.",
+    "Optional: make the beta_tries lockout expire after a time window.",
+    "Optional: show the beta error in the error colour and show the beta expiry date on the Profile screen."
+  ],
+  "critical_code_review_comments": [
+    "The free-plan import quota is enforced only on the client (server.py:579 just increments ai_imports). The API can be called directly without limits. This was a pre-existing design choice.",
+    "The backend Pro gating (shopping, plan-to-shopping) is client-side only, so beta expiry is checked only through /api/usage."
+  ],
+  "updated_files": ["/app/backend/tests/test_beta_access.py"],
+  "success_rate": {"backend": "83% (10/12; all core pass, 2 robustness fail)", "frontend": "95% (all requested flows pass; 1 race-condition bug)"},
+  "seed_data_creation": "Created TEST_beta_* users (pytest) and TEST_betaui_8fab55@example.com (UI) with one manual recipe, one plan entry and one AI-imported recipe. All deleted with DELETE /api/auth/account; 0 left over.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Beta code GOURMAND-143B63. Run pytest tests/test_beta_access.py; it registers and deletes its own users and reads Mongo through dotenv (no printing). For the UI: register through login-email-button, then email-mode-register; the token is in localStorage auth_token (JSON-encoded). To retest the race, goto /plan and read plan-to-shopping-button text at t=0 (it should show no PRO for a beta user).",
+  "rca_of_issue": "usePro() combines RevenueCat with useUsage(). While the usage query is pending, data is undefined, so isBeta is false and statusLoading falls back to the RevenueCat status, which is already settled. Screens therefore treat the user as free until /api/usage returns. Repro: beta user, cold load /plan, tap plan-to-shopping-button immediately, and the app goes to /paywall. Fix: include the pending usage query in statusLoading."
+}

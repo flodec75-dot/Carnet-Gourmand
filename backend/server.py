@@ -584,8 +584,42 @@ async def save_recipe(user: dict, data: dict, source_type: str, source_url=None,
 @api.get("/usage")
 async def usage(request: Request):
     user = await current_user(request)
-    doc = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0, "ai_imports": 1})
-    return {"ai_imports": int((doc or {}).get("ai_imports", 0))}
+    doc = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0, "ai_imports": 1, "beta_until": 1}) or {}
+    until = doc.get("beta_until")
+    try:
+        dt = until if isinstance(until, datetime) else datetime.fromisoformat(str(until)) if until else None
+        if dt and dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        dt = None
+    beta = bool(dt and dt > datetime.now(timezone.utc))
+    return {"ai_imports": int(doc.get("ai_imports", 0)), "beta": beta, "beta_until": dt.isoformat() if beta else None}
+
+
+class BetaIn(BaseModel):
+    code: str = Field(..., min_length=1, max_length=64)
+
+
+@api.post("/beta/redeem")
+async def beta_redeem(body: BetaIn, request: Request):
+    """Owner's beta code (BETA_CODE env) unlocks Pro features for 90 days on this account."""
+    user = await current_user(request)
+    expected = os.environ.get("BETA_CODE", "")
+    tries = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0, "beta_tries": 1, "beta_tries_at": 1}) or {}
+    recent = str(tries.get("beta_tries_at", "")) > (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    if tries.get("beta_tries", 0) >= 10 and recent:
+        raise HTTPException(429, "Trop d'essais. Réessayez dans une heure.")
+    if not expected or not secrets.compare_digest(body.code.strip().upper(), expected.upper()):
+        await db.users.update_one(
+            {"user_id": user["user_id"]},
+            {"$set": {"beta_tries": (tries.get("beta_tries", 0) if recent else 0) + 1,
+                      "beta_tries_at": datetime.now(timezone.utc).isoformat()}},
+        )
+        raise HTTPException(400, "Code bêta invalide.")
+    until = (datetime.now(timezone.utc) + timedelta(days=90)).isoformat()
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"beta_until": until, "beta_tries": 0}})
+    logger.info("beta access granted: %s until %s", user["user_id"], until)
+    return {"beta": True, "beta_until": until}
 
 
 def find_jsonld_recipe(soup: BeautifulSoup):

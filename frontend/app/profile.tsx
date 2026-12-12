@@ -1,15 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
 import { Recipe, api } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { fonts, radius, spacing } from "@/src/fonts";
-import { FREE_AI_IMPORTS, useSubscription } from "@/src/revenuecat";
+import { FREE_AI_IMPORTS } from "@/src/revenuecat";
+import { usePro } from "@/src/pro";
 import { makeStyles, useTheme } from "@/src/theme";
 
 export default function Profile() {
@@ -21,11 +22,33 @@ export default function Profile() {
   const total = data?.length ?? 0;
   const favs = data?.filter((r) => r.favorite).length ?? 0;
   const router = useRouter();
-  const sub = useSubscription();
+  const sub = usePro();
   const { data: usage } = useQuery({ queryKey: ["usage"], queryFn: () => api<{ ai_imports: number }>("/usage") });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const [betaCode, setBetaCode] = useState("");
+  const [redeeming, setRedeeming] = useState(false);
+  const [betaMsg, setBetaMsg] = useState<string | null>(null);
+  const [betaOk, setBetaOk] = useState<boolean | null>(null);
+
+  const redeem = async () => {
+    setRedeeming(true);
+    setBetaMsg(null);
+    try {
+      await api("/beta/redeem", { method: "POST", body: { code: betaCode.trim() } });
+      await qc.invalidateQueries({ queryKey: ["usage"] });
+      setBetaCode("");
+      setBetaOk(true);
+      setBetaMsg("Accès bêta activé pour 90 jours : toutes les fonctions Pro sont débloquées.");
+    } catch (e: any) {
+      setBetaOk(false);
+      setBetaMsg(e?.message || "Code bêta invalide.");
+    } finally {
+      setRedeeming(false);
+    }
+  };
 
   const deleteAccount = async () => {
     setDeleting(true);
@@ -77,14 +100,34 @@ export default function Profile() {
         </View>
       </View>
 
+      {!sub.isSubscribed && (
+        <View style={styles.betaRow}>
+          <TextInput
+            testID="profile-beta-input"
+            value={betaCode}
+            onChangeText={setBetaCode}
+            placeholder="Code bêta-testeur"
+            placeholderTextColor={colors.muted}
+            autoCapitalize="characters"
+            style={styles.betaInput}
+          />
+          <Pressable testID="profile-beta-submit" onPress={redeem} disabled={!betaCode.trim() || redeeming} style={[styles.betaBtn, !betaCode.trim() && { opacity: 0.5 }]}>
+            {redeeming ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.betaBtnText}>Activer</Text>}
+          </Pressable>
+        </View>
+      )}
+      {betaMsg && <Text style={[styles.email, { marginTop: spacing.sm }, betaOk === false && { color: colors.error }]} testID="profile-beta-message">{betaMsg}</Text>}
+
       <Pressable testID="profile-subscription-card" onPress={() => router.push("/paywall")} style={styles.subCard}>
         <Feather name={sub.isSubscribed ? "award" : "zap"} size={20} color={colors.brandPrimary} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.subTitle} testID="profile-plan">{sub.statusLoading ? "Abonnement…" : sub.isSubscribed ? "Carnet Gourmand Pro" : "Formule gratuite"}</Text>
-          <Text style={styles.email}>
-            {sub.isSubscribed
-              ? "Imports illimités"
-              : `${Math.min(usage?.ai_imports ?? 0, FREE_AI_IMPORTS)} / ${FREE_AI_IMPORTS} imports gratuits utilisés`}
+          <Text style={styles.subTitle} testID="profile-plan">{sub.statusLoading ? "Abonnement…" : sub.isBeta ? "Accès bêta Pro" : sub.isSubscribed ? "Carnet Gourmand Pro" : "Formule gratuite"}</Text>
+          <Text style={styles.email} testID="profile-plan-detail">
+            {sub.isBeta && sub.betaUntil
+              ? `Accès bêta jusqu’au ${new Date(sub.betaUntil).toLocaleDateString("fr-FR")}`
+              : sub.isSubscribed
+                ? "Imports illimités"
+                : `${Math.min(usage?.ai_imports ?? 0, FREE_AI_IMPORTS)} / ${FREE_AI_IMPORTS} imports gratuits utilisés`}
           </Text>
         </View>
         <Text style={styles.subLink}>{sub.isSubscribed ? "Gérer" : "Passer à Pro"}</Text>
@@ -139,6 +182,10 @@ const useStyles = makeStyles((c) => ({
   logout: { marginTop: spacing.xl, height: 52, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
   logoutText: { fontFamily: fonts.bold, fontSize: 15, color: c.error },
   deleteBtn: { height: 44, alignItems: "center", justifyContent: "center", marginTop: spacing.md },
+  betaRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.xl },
+  betaInput: { flex: 1, height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surfaceSecondary, paddingHorizontal: spacing.md, fontFamily: fonts.medium, fontSize: 15, color: c.onSurface },
+  betaBtn: { height: 48, paddingHorizontal: spacing.lg, borderRadius: radius.md, backgroundColor: c.brandPrimary, alignItems: "center", justifyContent: "center" },
+  betaBtnText: { fontFamily: fonts.bold, fontSize: 15, color: c.onBrandPrimary },
   deleteText: { fontFamily: fonts.medium, fontSize: 14, color: c.muted, textDecorationLine: "underline" },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", padding: spacing.xl },
   dialog: { backgroundColor: c.surfaceSecondary, borderRadius: radius.lg, padding: spacing.xl },

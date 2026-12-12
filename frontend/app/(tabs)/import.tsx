@@ -12,7 +12,8 @@ import { Recipe, api, uploadRecipeImage } from "@/src/api";
 import { toSharedPayload } from "@/src/share-intent";
 import { CameraModal } from "@/src/components/camera-modal";
 import { prepareImage } from "@/src/utils/image";
-import { FREE_AI_IMPORTS, useSubscription } from "@/src/revenuecat";
+import { FREE_AI_IMPORTS } from "@/src/revenuecat";
+import { usePro } from "@/src/pro";
 import { useShareIntentContext } from "expo-share-intent";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
@@ -42,7 +43,7 @@ export default function ImportScreen() {
   const [camState, setCamState] = useState<CamState>("idle");
   const [sharedNote, setSharedNote] = useState(false);
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
-  const sub = useSubscription();
+  const sub = usePro();
   const { data: usage } = useQuery({ queryKey: ["usage"], queryFn: () => api<{ ai_imports: number }>("/usage") });
   const remaining = Math.max(0, FREE_AI_IMPORTS - (usage?.ai_imports ?? 0));
 

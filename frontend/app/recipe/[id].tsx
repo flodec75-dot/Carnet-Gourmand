@@ -11,7 +11,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { CATEGORIES, Recipe, api, formatMinutes, formatQty, recipeImageSource, uploadRecipePhoto } from "@/src/api";
 import { PhotoSheet } from "@/src/components/photo-sheet";
 import { PlanSheet } from "@/src/components/plan-sheet";
-import { useSubscription } from "@/src/revenuecat";
+import { usePro } from "@/src/pro";
 import { prepareImage } from "@/src/utils/image";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -30,7 +30,7 @@ export default function RecipeDetail() {
   const [planOpen, setPlanOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [notesDraft, setNotesDraft] = useState<string | null>(null);
-  const sub = useSubscription();
+  const sub = usePro();
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   const { data: recipe, isLoading, isError, refetch } = useQuery({

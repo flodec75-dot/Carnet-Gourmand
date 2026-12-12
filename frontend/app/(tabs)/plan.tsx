@@ -9,7 +9,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { PlanEntry, Recipe, addDays, api, dayLabel, isoDate, recipeImageSource, startOfWeek } from "@/src/api";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
-import { useSubscription } from "@/src/revenuecat";
+import { usePro } from "@/src/pro";
 import { makeStyles, useTheme } from "@/src/theme";
 
 const MEALS = [
@@ -24,7 +24,7 @@ export default function PlanScreen() {
   const qc = useQueryClient();
   const { colors } = useTheme();
   const styles = useStyles();
-  const sub = useSubscription();
+  const sub = usePro();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [slot, setSlot] = useState<{ date: string; meal: "midi" | "soir" } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -93,7 +93,7 @@ export default function PlanScreen() {
             <>
               <Feather name="shopping-cart" size={18} color={colors.brandPrimary} />
               <Text style={styles.shopText}>Ajouter la semaine aux courses</Text>
-              {!sub.isSubscribed && <Text style={styles.proBadge}>PRO</Text>}
+              {!sub.statusLoading && !sub.isSubscribed && <Text style={styles.proBadge}>PRO</Text>}
             </>
           )}
         </Pressable>
