@@ -8,7 +8,8 @@ import { captureRef } from "react-native-view-shot";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
-import { Recipe, api, formatMinutes, formatQty, recipeAsText, recipeImageSource } from "@/src/api";
+import { Recipe, api, recipeImageSource } from "@/src/api";
+import { formatMinutes, formatQty, recipeAsText } from "@/src/utils/format";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 

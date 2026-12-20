@@ -9,8 +9,6 @@ const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY;
 const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
 
 export const REVENUECAT_ENTITLEMENT_IDENTIFIER = "pro";
-/** AI imports (link, text, photo) included in the free plan. Manual entry is always free. */
-export const FREE_AI_IMPORTS = 5;
 
 export const rcEnabled = Platform.OS !== "web" || __DEV__; // web preview uses the Test Store
 export const isTestStore = Platform.OS === "web" || __DEV__;

@@ -3,7 +3,8 @@ import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { addDays, api, isoDate } from "@/src/api";
+import { api } from "@/src/api";
+import { addDays, isoDate } from "@/src/utils/dates";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles } from "@/src/theme";
 

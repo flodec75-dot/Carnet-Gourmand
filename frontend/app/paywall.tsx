@@ -8,7 +8,8 @@ import { Feather } from "@react-native-vector-icons/feather";
 
 import { api } from "@/src/api";
 import { fonts, radius, spacing } from "@/src/fonts";
-import { FREE_AI_IMPORTS, isTestStore, useSubscription } from "@/src/revenuecat";
+import { FREE_AI_IMPORTS } from "@/src/constants";
+import { isTestStore, useSubscription } from "@/src/revenuecat";
 import { makeStyles, useTheme } from "@/src/theme";
 
 const PERKS = [
