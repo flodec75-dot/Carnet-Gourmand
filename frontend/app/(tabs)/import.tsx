@@ -7,13 +7,13 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
-import { Recipe, api, uploadRecipeImage } from "@/src/api";
+import { Recipe, api, uploadRecipeImages } from "@/src/api";
 import { toSharedPayload } from "@/src/share-intent";
 import { ModeTabs, type ImportMode } from "@/src/components/import/mode-tabs";
 import { PhotoImport } from "@/src/components/import/photo-import";
 import { QuotaBanner } from "@/src/components/import/quota-banner";
 import { useImportQuota } from "@/src/hooks/use-import-quota";
-import { prepareImage } from "@/src/utils/image";
+import { prepareImage, type PreparedImage } from "@/src/utils/image";
 import { useShareIntentContext } from "expo-share-intent";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
@@ -29,7 +29,7 @@ export default function ImportScreen() {
   const [mode, setMode] = useState<ImportMode>("url");
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
-  const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sharedNote, setSharedNote] = useState(false);
@@ -43,7 +43,7 @@ export default function ImportScreen() {
     /* eslint-disable react-hooks/set-state-in-effect */
     if (p?.kind === "image") {
       setMode("photo");
-      setPhoto({ uri: p.uri, fileName: p.name, mimeType: p.mimeType, width: 0, height: 0 } as ImagePicker.ImagePickerAsset);
+      setPhotos([{ uri: p.uri, fileName: p.name, mimeType: p.mimeType, width: 0, height: 0 } as ImagePicker.ImagePickerAsset]);
     } else if (p?.kind === "url") {
       setMode("url");
       setUrl(p.url);
@@ -59,7 +59,7 @@ export default function ImportScreen() {
 
   const canSubmit =
     !loading &&
-    ((mode === "url" && url.trim().length > 5) || (mode === "text" && text.trim().length > 20) || (mode === "photo" && !!photo));
+    ((mode === "url" && url.trim().length > 5) || (mode === "text" && text.trim().length > 20) || (mode === "photo" && photos.length > 0));
 
   const submit = async () => {
     if (loading) return;
@@ -84,12 +84,17 @@ export default function ImportScreen() {
       let recipe: Recipe;
       if (mode === "url") recipe = await api<Recipe>("/import/url", { method: "POST", body: { url: url.trim() } });
       else if (mode === "text") recipe = await api<Recipe>("/import/text", { method: "POST", body: { text } });
-      else recipe = await uploadRecipeImage(await prepareImage(photo!));
+      else {
+        // Une par une : préparer toutes les photos en même temps peut saturer la mémoire du téléphone.
+        const pages: PreparedImage[] = [];
+        for (const photo of photos) pages.push(await prepareImage(photo));
+        recipe = await uploadRecipeImages(pages);
+      }
       qc.invalidateQueries({ queryKey: ["recipes"] });
       qc.invalidateQueries({ queryKey: ["usage"] });
       setUrl("");
       setText("");
-      setPhoto(null);
+      setPhotos([]);
       setSharedNote(false);
       router.push(`/recipe/${recipe.recipe_id}`);
     } catch (e: any) {
@@ -171,7 +176,7 @@ export default function ImportScreen() {
           </View>
         )}
 
-        {mode === "photo" && <PhotoImport photo={photo} onChange={setPhoto} onError={setError} />}
+        {mode === "photo" && <PhotoImport photos={photos} onChange={setPhotos} onError={setError} />}
 
         {error && (
           <View style={styles.errorBox} testID="import-error">

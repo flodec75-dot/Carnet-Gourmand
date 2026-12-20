@@ -1,22 +1,23 @@
-import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { Linking, Platform, Pressable, Text, View } from "react-native";
 import { Feather } from "@react-native-vector-icons/feather";
 
 import { CameraModal } from "@/src/components/camera-modal";
+import { PhotoPages } from "@/src/components/import/photo-pages";
+import { MAX_PHOTOS } from "@/src/constants";
 import { useCameraPermission } from "@/src/hooks/use-camera-permission";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
 type Props = {
-  photo: ImagePicker.ImagePickerAsset | null;
-  onChange: (photo: ImagePicker.ImagePickerAsset | null) => void;
+  photos: ImagePicker.ImagePickerAsset[];
+  onChange: (photos: ImagePicker.ImagePickerAsset[]) => void;
   onError: (message: string | null) => void;
 };
 
-/** Choix de la photo à importer, depuis la galerie ou l'appareil photo. */
-export function PhotoImport({ photo, onChange, onError }: Props) {
+/** Choix des photos à importer, depuis la galerie ou l'appareil photo. Toutes forment une seule recette. */
+export function PhotoImport({ photos, onChange, onError }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const [showCamera, setShowCamera] = useState(false);
@@ -27,46 +28,68 @@ export function PhotoImport({ photo, onChange, onError }: Props) {
     camera.open();
   };
 
-  const pickPhoto = async () => {
+  const left = MAX_PHOTOS - photos.length;
+
+  /** Ajoute à la suite, sans dépasser la limite (l'aperçu web ne la contrôle pas lui-même). */
+  const add = (picked: ImagePicker.ImagePickerAsset[]) => {
+    onChange([...photos, ...picked.slice(0, left)]);
+    if (picked.length > left) onError(`${MAX_PHOTOS} photos maximum : les dernières n'ont pas été ajoutées.`);
+  };
+
+  const pickPhotos = async () => {
     onError(null);
     try {
-      const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ["images"] });
-      if (!res.canceled) onChange(res.assets[0]);
+      const res = await ImagePicker.launchImageLibraryAsync({
+        quality: 0.8,
+        mediaTypes: ["images"],
+        allowsMultipleSelection: left > 1,
+        orderedSelection: true,
+        selectionLimit: left,
+      });
+      if (!res.canceled) add(res.assets);
     } catch (e: any) {
       console.warn("[import] gallery failed", e);
       onError("Impossible d'ouvrir la galerie. " + (e?.message ?? ""));
     }
   };
 
+  const sourceButtons = (
+    <View style={styles.photoBtns}>
+      {Platform.OS !== "web" && (
+        <Pressable testID="import-take-photo-button" style={styles.outlineBtn} onPress={takePhoto}>
+          <Feather name="camera" size={18} color={colors.onSurface} />
+          <Text style={styles.outlineText}>Prendre des photos</Text>
+        </Pressable>
+      )}
+      <Pressable testID="import-pick-photo-button" style={styles.outlineBtn} onPress={pickPhotos}>
+        <Feather name="image" size={18} color={colors.onSurface} />
+        <Text style={styles.outlineText}>{photos.length ? "Ajouter des images" : "Choisir des images"}</Text>
+      </Pressable>
+    </View>
+  );
+
   return (
     <View>
-      {photo ? (
-        <View testID="import-photo-preview">
-          <Image source={{ uri: photo.uri }} style={styles.preview} contentFit="contain" />
-          <Pressable testID="import-photo-remove" style={styles.linkBtn} onPress={() => onChange(null)}>
-            <Feather name="trash-2" size={16} color={colors.error} />
-            <Text style={[styles.linkText, { color: colors.error }]}>Retirer la photo</Text>
-          </Pressable>
-        </View>
+      {photos.length > 0 ? (
+        <>
+          <PhotoPages photos={photos} onChange={onChange} />
+          <Text style={styles.hint} testID="import-photo-count">
+            {photos.length > 1
+              ? `${photos.length} photos, réunies en une seule recette. Vérifiez l’ordre des pages.`
+              : "La recette continue sur une autre page ? Ajoutez-la."}
+          </Text>
+        </>
       ) : (
         <View style={styles.photoBox}>
           <Feather name="image" size={32} color={colors.brandPrimary} />
           <Text style={styles.photoTitle}>Une capture d’écran suffit</Text>
-          <Text style={styles.hint}>Photographiez un livre ou choisissez une capture d’une publication.</Text>
-          <View style={styles.photoBtns}>
-            {Platform.OS !== "web" && (
-              <Pressable testID="import-take-photo-button" style={styles.outlineBtn} onPress={takePhoto}>
-                <Feather name="camera" size={18} color={colors.onSurface} />
-                <Text style={styles.outlineText}>Prendre une photo</Text>
-              </Pressable>
-            )}
-            <Pressable testID="import-pick-photo-button" style={styles.outlineBtn} onPress={pickPhoto}>
-              <Feather name="image" size={18} color={colors.onSurface} />
-              <Text style={styles.outlineText}>Choisir une image</Text>
-            </Pressable>
-          </View>
+          <Text style={styles.hint}>
+            Photographiez un livre ou choisissez des captures d’une publication : jusqu’à {MAX_PHOTOS} photos pour une même recette.
+          </Text>
+          {sourceButtons}
         </View>
       )}
+      {photos.length > 0 && left > 0 && sourceButtons}
 
       {camera.state === "explain" && (
         <View style={styles.permCard} testID="camera-permission-explain">
@@ -98,9 +121,10 @@ export function PhotoImport({ photo, onChange, onError }: Props) {
       <CameraModal
         visible={showCamera}
         onClose={() => setShowCamera(false)}
+        count={photos.length}
         onCapture={(p) => {
-          setShowCamera(false);
-          onChange(p as ImagePicker.ImagePickerAsset);
+          add([p as ImagePicker.ImagePickerAsset]);
+          if (left <= 1) setShowCamera(false);
         }}
       />
     </View>
@@ -130,9 +154,6 @@ const useStyles = makeStyles((c) => ({
     gap: spacing.sm,
   },
   outlineText: { fontFamily: fonts.medium, fontSize: 14, color: c.onSurface },
-  preview: { width: "100%", height: 340, borderRadius: radius.lg, backgroundColor: c.surfaceTertiary },
-  linkBtn: { flexDirection: "row", alignItems: "center", gap: spacing.sm, height: 44 },
-  linkText: { fontFamily: fonts.medium, fontSize: 14 },
   permCard: { marginTop: spacing.lg, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: c.brandTertiary },
   permTitle: { fontFamily: fonts.bold, fontSize: 15, color: c.onSurface },
   smallCta: {

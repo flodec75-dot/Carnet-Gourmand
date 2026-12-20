@@ -1,6 +1,8 @@
 /** Forme des données échangées avec le serveur (voir backend/models/). */
 
 export type Ingredient = { quantity: number | null; unit: string; name: string };
+/** Partie d'une recette (« Pâte », « Crème »…). Une recette simple a une seule partie, sans nom. */
+export type Section = { name: string; ingredients: Ingredient[]; steps: string[] };
 export type Recipe = {
   recipe_id: string;
   title: string;
@@ -12,6 +14,8 @@ export type Recipe = {
   prep_time: number | null;
   cook_time: number | null;
   category: string;
+  sections: Section[];
+  /** Toutes les parties mises bout à bout. */
   ingredients: Ingredient[];
   steps: string[];
   favorite: boolean;

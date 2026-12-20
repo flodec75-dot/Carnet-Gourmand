@@ -1,19 +1,21 @@
 /** Mise en forme des quantités, des durées et de la recette en texte. */
 
-import type { Recipe } from "@/src/api/types";
+import type { Ingredient, Recipe } from "@/src/api/types";
+import { recipeSections, sectionLabel } from "@/src/utils/sections";
 
+const ingredientLine = (i: Ingredient) => `• ${[formatQty(i.quantity, 1), i.unit, i.name].filter(Boolean).join(" ")}`;
+const stepLine = (s: string, i: number) => `${i + 1}. ${s}`;
+
+/** Recette complète en texte, partie par partie s'il y en a plusieurs. */
 export function recipeAsText(r: Recipe): string {
+  const sections = recipeSections(r);
   const time = formatMinutes((r.prep_time ?? 0) + (r.cook_time ?? 0) || null);
-  const lines = [
-    r.title,
-    [`${r.servings} pers.`, time].filter(Boolean).join(" · "),
-    "",
-    "INGRÉDIENTS",
-    ...r.ingredients.map((i) => `• ${[formatQty(i.quantity, 1), i.unit, i.name].filter(Boolean).join(" ")}`),
-    "",
-    "PRÉPARATION",
-    ...r.steps.map((s, i) => `${i + 1}. ${s}`),
-  ];
+  const lines = [r.title, [`${r.servings} pers.`, time].filter(Boolean).join(" · ")];
+  sections.forEach((s, i) => {
+    if (sections.length > 1) lines.push("", `— ${sectionLabel(s.name, i)} —`);
+    if (s.ingredients.length) lines.push("", "INGRÉDIENTS", ...s.ingredients.map(ingredientLine));
+    if (s.steps.length) lines.push("", "PRÉPARATION", ...s.steps.map(stepLine));
+  });
   if (r.source_url) lines.push("", `Source : ${r.source_url}`);
   lines.push("", "Partagé avec Carnet Gourmand");
   return lines.join("\n");

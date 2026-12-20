@@ -8,13 +8,19 @@ import { fonts, spacing } from "@/src/fonts";
 
 export type CapturedPhoto = { uri: string; width: number; height: number; mimeType: string; fileName: string };
 
-type Props = { visible: boolean; onClose: () => void; onCapture: (p: CapturedPhoto) => void };
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  onCapture: (p: CapturedPhoto) => void;
+  /** Plusieurs photos à la suite : nombre déjà pris, affiché à côté du bouton « Terminé ». */
+  count?: number;
+};
 
 /**
  * Full-screen in-app camera. Android can kill the app while the system camera app is open
  * (the app "restarts"); shooting inside the app avoids that. Permission is requested by the caller.
  */
-export function CameraModal({ visible, onClose, onCapture }: Props) {
+export function CameraModal({ visible, onClose, onCapture, count }: Props) {
   const insets = useSafeAreaInsets();
   const ref = useRef<CameraView>(null);
   const [ready, setReady] = useState(false);
@@ -62,6 +68,11 @@ export function CameraModal({ visible, onClose, onCapture }: Props) {
           <Pressable testID="camera-shutter-button" onPress={shoot} disabled={!ready || busy} style={[styles.shutter, (!ready || busy) && { opacity: 0.5 }]}>
             {busy ? <ActivityIndicator color="#000000" /> : <View style={styles.shutterInner} />}
           </Pressable>
+          {!!count && (
+            <Pressable testID="camera-done-button" onPress={onClose} disabled={busy} style={styles.done}>
+              <Text style={styles.doneText}>Terminé ({count})</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </Modal>
@@ -75,6 +86,8 @@ const styles = StyleSheet.create({
   round: { width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
   error: { position: "absolute", top: "45%", alignSelf: "center", color: "#FFFFFF", fontFamily: fonts.medium, fontSize: 15, backgroundColor: "rgba(0,0,0,0.6)", padding: spacing.md, borderRadius: 8 },
   bottom: { position: "absolute", bottom: 0, left: 0, right: 0, alignItems: "center" },
+  done: { height: 48, marginTop: spacing.md, paddingHorizontal: spacing.xl, borderRadius: 24, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center" },
+  doneText: { color: "#FFFFFF", fontFamily: fonts.bold, fontSize: 16 },
   shutter: { width: 76, height: 76, borderRadius: 38, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", borderWidth: 4, borderColor: "rgba(255,255,255,0.5)" },
   shutterInner: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: "#000000" },
 });

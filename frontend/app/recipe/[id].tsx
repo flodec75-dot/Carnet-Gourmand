@@ -10,15 +10,14 @@ import { Recipe, api, uploadRecipePhoto } from "@/src/api";
 import { formatMinutes } from "@/src/utils/format";
 import { CategoryChips } from "@/src/components/category-chips";
 import { DeleteDialog } from "@/src/components/recipe/delete-dialog";
-import { IngredientList } from "@/src/components/recipe/ingredient-list";
 import { RecipeHero } from "@/src/components/recipe/recipe-hero";
 import { RecipeNotes } from "@/src/components/recipe/recipe-notes";
-import { ServingsStepper } from "@/src/components/recipe/servings-stepper";
-import { StepList } from "@/src/components/recipe/step-list";
+import { RecipePages } from "@/src/components/recipe/recipe-pages";
 import { PhotoSheet } from "@/src/components/photo-sheet";
 import { PlanSheet } from "@/src/components/plan-sheet";
 import { useSubscription } from "@/src/revenuecat";
 import { prepareImage } from "@/src/utils/image";
+import { recipeSections } from "@/src/utils/sections";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -166,14 +165,7 @@ export default function RecipeDetail() {
           <Text style={styles.sectionLabel}>Catégorie</Text>
           <CategoryChips value={recipe.category} onChange={(category) => update.mutate({ category })} testIDPrefix="recipe-category" />
 
-          <View style={styles.sectionHead}>
-            <Text style={styles.sectionTitle}>Ingrédients</Text>
-            <ServingsStepper value={current} onChange={setServings} />
-          </View>
-          <IngredientList ingredients={recipe.ingredients} factor={factor} />
-
-          <Text style={[styles.sectionTitle, { marginTop: spacing.xxl }]}>Préparation</Text>
-          <StepList steps={recipe.steps} />
+          <RecipePages sections={recipeSections(recipe)} factor={factor} servings={current} onServings={setServings} />
 
           <Text style={[styles.sectionTitle, { marginTop: spacing.xxl }]}>Mes notes</Text>
           <RecipeNotes
@@ -282,7 +274,6 @@ const useStyles = makeStyles((c) => ({
     textTransform: "uppercase",
     marginTop: spacing.xl,
   },
-  sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xl },
   sectionTitle: { fontFamily: fonts.displayBold, fontSize: 30, color: c.onSurface },
   sourceRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.xxl, minHeight: 44 },
   sourceText: { flex: 1, fontFamily: fonts.body, fontSize: 13, color: c.muted, textDecorationLine: "underline" },

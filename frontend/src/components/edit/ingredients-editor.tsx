@@ -5,10 +5,10 @@ import { IngDraft, newIngredient } from "@/src/components/edit/draft";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
-type Props = { items: IngDraft[]; onChange: (items: IngDraft[]) => void };
+type Props = { items: IngDraft[]; onChange: (items: IngDraft[]) => void; testIDPrefix?: string };
 
 /** Lignes d'ingrédients modifiables : quantité, unité et nom. */
-export function IngredientsEditor({ items, onChange }: Props) {
+export function IngredientsEditor({ items, onChange, testIDPrefix = "edit" }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const set = (key: string, field: keyof Omit<IngDraft, "key">, value: string) =>
@@ -16,9 +16,9 @@ export function IngredientsEditor({ items, onChange }: Props) {
   return (
     <View>
       {items.map((ing, i) => (
-        <View key={ing.key} style={styles.ingRow} testID={`edit-ingredient-${i}`}>
+        <View key={ing.key} style={styles.ingRow} testID={`${testIDPrefix}-ingredient-${i}`}>
           <TextInput
-            testID={`edit-ingredient-qty-${i}`}
+            testID={`${testIDPrefix}-ingredient-qty-${i}`}
             value={ing.quantity}
             onChangeText={(t) => set(ing.key, "quantity", t)}
             style={[styles.input, styles.qty]}
@@ -27,7 +27,7 @@ export function IngredientsEditor({ items, onChange }: Props) {
             placeholderTextColor={colors.muted}
           />
           <TextInput
-            testID={`edit-ingredient-unit-${i}`}
+            testID={`${testIDPrefix}-ingredient-unit-${i}`}
             value={ing.unit}
             onChangeText={(t) => set(ing.key, "unit", t)}
             style={[styles.input, styles.unit]}
@@ -35,7 +35,7 @@ export function IngredientsEditor({ items, onChange }: Props) {
             placeholderTextColor={colors.muted}
           />
           <TextInput
-            testID={`edit-ingredient-name-${i}`}
+            testID={`${testIDPrefix}-ingredient-name-${i}`}
             value={ing.name}
             onChangeText={(t) => set(ing.key, "name", t)}
             style={[styles.input, styles.flex1, styles.shrink]}
@@ -43,7 +43,7 @@ export function IngredientsEditor({ items, onChange }: Props) {
             placeholderTextColor={colors.muted}
           />
           <Pressable
-            testID={`edit-ingredient-remove-${i}`}
+            testID={`${testIDPrefix}-ingredient-remove-${i}`}
             onPress={() => onChange(items.filter((x) => x.key !== ing.key))}
             style={styles.iconBtn}
             hitSlop={4}
@@ -52,7 +52,11 @@ export function IngredientsEditor({ items, onChange }: Props) {
           </Pressable>
         </View>
       ))}
-      <Pressable testID="edit-add-ingredient-button" onPress={() => onChange([...items, newIngredient()])} style={styles.addBtn}>
+      <Pressable
+        testID={`${testIDPrefix}-add-ingredient-button`}
+        onPress={() => onChange([...items, newIngredient()])}
+        style={styles.addBtn}
+      >
         <Feather name="plus" size={18} color={colors.brandPrimary} />
         <Text style={styles.addText}>Ajouter un ingrédient</Text>
       </Pressable>

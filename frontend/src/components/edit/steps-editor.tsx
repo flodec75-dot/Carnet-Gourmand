@@ -1,25 +1,26 @@
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Feather } from "@react-native-vector-icons/feather";
 
-import { StepDraft, move, newStep } from "@/src/components/edit/draft";
+import { StepDraft, newStep } from "@/src/components/edit/draft";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { move } from "@/src/utils/list";
 
-type Props = { items: StepDraft[]; onChange: (items: StepDraft[]) => void };
+type Props = { items: StepDraft[]; onChange: (items: StepDraft[]) => void; testIDPrefix?: string };
 
 /** Étapes modifiables, à réordonner avec les flèches. */
-export function StepsEditor({ items, onChange }: Props) {
+export function StepsEditor({ items, onChange, testIDPrefix = "edit" }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   return (
     <View>
       {items.map((step, i) => (
-        <View key={step.key} style={styles.stepCard} testID={`edit-step-${i}`}>
+        <View key={step.key} style={styles.stepCard} testID={`${testIDPrefix}-step-${i}`}>
           <View style={styles.stepHead}>
             <Text style={styles.stepNum}>{String(i + 1).padStart(2, "0")}</Text>
             <View style={styles.stepTools}>
               <Pressable
-                testID={`edit-step-up-${i}`}
+                testID={`${testIDPrefix}-step-up-${i}`}
                 onPress={() => onChange(move(items, i, -1))}
                 disabled={i === 0}
                 style={[styles.iconBtn, i === 0 && styles.dim]}
@@ -27,7 +28,7 @@ export function StepsEditor({ items, onChange }: Props) {
                 <Feather name="arrow-up" size={18} color={colors.onSurface} />
               </Pressable>
               <Pressable
-                testID={`edit-step-down-${i}`}
+                testID={`${testIDPrefix}-step-down-${i}`}
                 onPress={() => onChange(move(items, i, 1))}
                 disabled={i === items.length - 1}
                 style={[styles.iconBtn, i === items.length - 1 && styles.dim]}
@@ -35,7 +36,7 @@ export function StepsEditor({ items, onChange }: Props) {
                 <Feather name="arrow-down" size={18} color={colors.onSurface} />
               </Pressable>
               <Pressable
-                testID={`edit-step-remove-${i}`}
+                testID={`${testIDPrefix}-step-remove-${i}`}
                 onPress={() => onChange(items.filter((x) => x.key !== step.key))}
                 style={styles.iconBtn}
               >
@@ -44,7 +45,7 @@ export function StepsEditor({ items, onChange }: Props) {
             </View>
           </View>
           <TextInput
-            testID={`edit-step-input-${i}`}
+            testID={`${testIDPrefix}-step-input-${i}`}
             value={step.text}
             onChangeText={(t) => onChange(items.map((x) => (x.key === step.key ? { ...x, text: t } : x)))}
             style={[styles.input, styles.multiline]}
@@ -54,7 +55,7 @@ export function StepsEditor({ items, onChange }: Props) {
           />
         </View>
       ))}
-      <Pressable testID="edit-add-step-button" onPress={() => onChange([...items, newStep()])} style={styles.addBtn}>
+      <Pressable testID={`${testIDPrefix}-add-step-button`} onPress={() => onChange([...items, newStep()])} style={styles.addBtn}>
         <Feather name="plus" size={18} color={colors.brandPrimary} />
         <Text style={styles.addText}>Ajouter une étape</Text>
       </Pressable>

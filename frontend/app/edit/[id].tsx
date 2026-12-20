@@ -8,11 +8,11 @@ import { Feather } from "@react-native-vector-icons/feather";
 
 import { Recipe, api } from "@/src/api";
 import { CategoryChips } from "@/src/components/category-chips";
-import { findInvalidQuantity, fromIngDrafts, fromStepDrafts, newStep, parseInt0, toIngDraft } from "@/src/components/edit/draft";
-import { IngredientsEditor } from "@/src/components/edit/ingredients-editor";
-import { StepsEditor } from "@/src/components/edit/steps-editor";
+import { findInvalidQuantity, fromSectionDrafts, parseInt0, toSectionDraft } from "@/src/components/edit/draft";
+import { SectionsEditor } from "@/src/components/edit/sections-editor";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { recipeSections } from "@/src/utils/sections";
 
 const EMPTY_RECIPE: Recipe = {
   recipe_id: "",
@@ -25,6 +25,7 @@ const EMPTY_RECIPE: Recipe = {
   prep_time: null,
   cook_time: null,
   category: "Plat",
+  sections: [],
   ingredients: [{ quantity: null, unit: "", name: "" }],
   steps: [""],
   favorite: false,
@@ -85,8 +86,7 @@ function EditForm({ recipe, isNew = false }: { recipe: Recipe; isNew?: boolean }
   const [servings, setServings] = useState(String(recipe.servings));
   const [prep, setPrep] = useState(recipe.prep_time != null ? String(recipe.prep_time) : "");
   const [cook, setCook] = useState(recipe.cook_time != null ? String(recipe.cook_time) : "");
-  const [ings, setIngs] = useState(() => recipe.ingredients.map(toIngDraft));
-  const [steps, setSteps] = useState(() => recipe.steps.map((s) => newStep(s)));
+  const [sections, setSections] = useState(() => recipeSections(recipe).map(toSectionDraft));
   const [category, setCategory] = useState(recipe.category);
   const [error, setError] = useState<string | null>(null);
   const goBack = () =>
@@ -107,8 +107,7 @@ function EditForm({ recipe, isNew = false }: { recipe: Recipe; isNew?: boolean }
           servings: Math.max(1, parseInt0(servings) ?? recipe.servings),
           prep_time: parseInt0(prep),
           cook_time: parseInt0(cook),
-          ingredients: fromIngDrafts(ings),
-          steps: fromStepDrafts(steps),
+          sections: fromSectionDrafts(sections),
         },
       }),
     onMutate: () => setError(null),
@@ -125,7 +124,7 @@ function EditForm({ recipe, isNew = false }: { recipe: Recipe; isNew?: boolean }
     if (!title.trim()) return setError("Le titre est obligatoire.");
     const s = parseInt0(servings);
     if (s === null || s < 1 || s > 100) return setError("Le nombre de portions doit être entre 1 et 100.");
-    const bad = findInvalidQuantity(ings);
+    const bad = findInvalidQuantity(sections.flatMap((p) => p.ingredients));
     if (bad) return setError(`Quantité invalide pour « ${bad.name.trim()} » (ex. 2, 1,5 ou 1/2).`);
     save.mutate();
   };
@@ -202,11 +201,7 @@ function EditForm({ recipe, isNew = false }: { recipe: Recipe; isNew?: boolean }
           ))}
         </View>
 
-        <Text style={styles.section}>Ingrédients</Text>
-        <IngredientsEditor items={ings} onChange={setIngs} />
-
-        <Text style={styles.section}>Étapes</Text>
-        <StepsEditor items={steps} onChange={setSteps} />
+        <SectionsEditor items={sections} onChange={setSections} />
       </KeyboardAwareScrollView>
     </View>
   );
@@ -280,6 +275,5 @@ const useStyles = makeStyles((c) => ({
   },
   retryText: { fontFamily: fonts.bold, color: c.onBrandPrimary },
   body: { fontFamily: fonts.body, fontSize: 15, color: c.muted },
-  section: { fontFamily: fonts.displayBold, fontSize: 28, color: c.onSurface, marginTop: spacing.xxl, marginBottom: spacing.sm },
   addText: { fontFamily: fonts.bold, fontSize: 15, color: c.brandPrimary },
 }));

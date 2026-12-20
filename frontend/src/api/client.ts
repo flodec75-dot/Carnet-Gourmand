@@ -49,20 +49,29 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return handle<T>(res, sent);
 }
 
-/** Sur téléphone la photo part en base64 (JSON) ; sur le web, en pièce jointe. */
-async function sendPhoto(path: string, file: LocalFile & { base64?: string }): Promise<Recipe> {
-  if (file.base64) return api<Recipe>(`${path}-b64`, { method: "POST", body: { image_b64: file.base64 } });
+type Photo = LocalFile & { base64?: string };
+
+/** Envoi en pièces jointes, pour l'aperçu web. */
+async function sendFiles(path: string, files: Record<string, LocalFile | LocalFile[]>): Promise<Recipe> {
   const sent = token;
   if (!sent) throw new AuthError("Non connecté.");
-  const res = await uploadForm(`${BASE_URL}/api${path}`, {
-    files: { image: file },
-    headers: { Authorization: `Bearer ${sent}` },
-  });
+  const res = await uploadForm(`${BASE_URL}/api${path}`, { files, headers: { Authorization: `Bearer ${sent}` } });
   return handle<Recipe>(res as unknown as Response, sent);
 }
 
-export const uploadRecipeImage = (file: LocalFile & { base64?: string }) => sendPhoto("/import/image", file);
-export const uploadRecipePhoto = (recipeId: string, file: LocalFile & { base64?: string }) => sendPhoto(`/recipes/${recipeId}/photo`, file);
+/** Importe une recette depuis ses pages photographiées, dans l'ordre. Sur téléphone, elles partent en base64. */
+export function uploadRecipeImages(photos: Photo[]): Promise<Recipe> {
+  const pages = photos.flatMap((p) => p.base64 ?? []);
+  if (pages.length === photos.length) return api<Recipe>("/import/images-b64", { method: "POST", body: { images_b64: pages } });
+  return sendFiles("/import/images", { images: photos });
+}
+
+/** Change la photo d'une recette. */
+export function uploadRecipePhoto(recipeId: string, photo: Photo): Promise<Recipe> {
+  const path = `/recipes/${recipeId}/photo`;
+  if (photo.base64) return api<Recipe>(`${path}-b64`, { method: "POST", body: { image_b64: photo.base64 } });
+  return sendFiles(path, { image: photo });
+}
 
 /** Image source for a recipe: stored photos need auth (header on native, ?auth= on web). */
 export function recipeImageSource(url: string | null | undefined) {

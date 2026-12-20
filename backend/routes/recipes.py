@@ -11,7 +11,7 @@ from config import CATEGORIES
 from database import db
 from models.recipe import Recipe, RecipeUpdate
 from services.photos import discard_photo
-from services.recipes import clean_changes, get_owned
+from services.recipes import apply_content_changes, clean_changes, get_owned
 from services.sessions import current_user
 
 router = APIRouter()
@@ -62,10 +62,11 @@ async def create_recipe(body: RecipeUpdate, request: Request):
 @router.patch("/recipes/{recipe_id}")
 async def update_recipe(recipe_id: str, body: RecipeUpdate, request: Request):
     user = await current_user(request)
-    await get_owned(recipe_id, user)
+    doc = await get_owned(recipe_id, user)
     changes = body.model_dump(exclude_unset=True)
     # Times may be cleared explicitly with null; other fields ignore null.
     changes = clean_changes({k: v for k, v in changes.items() if v is not None or k in ("prep_time", "cook_time")})
+    changes = apply_content_changes(doc, changes)
     if changes:
         await db.recipes.update_one({"recipe_id": recipe_id}, {"$set": changes})
     return Recipe(**await get_owned(recipe_id, user)).model_dump()

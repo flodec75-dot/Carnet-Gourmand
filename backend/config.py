@@ -19,3 +19,4 @@ AI_IMPORTS_PER_MINUTE = 10
 AI_IMPORTS_PER_DAY = 100
 
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
+MAX_PHOTOS = 8  # par import ; même valeur dans frontend/src/constants.ts

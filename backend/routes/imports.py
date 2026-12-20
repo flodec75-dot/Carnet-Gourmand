@@ -1,12 +1,14 @@
-"""Import d'une recette par l'IA, depuis un lien, un texte ou une photo."""
+"""Import d'une recette par l'IA, depuis un lien, un texte ou des photos."""
 
 import base64
 import logging
+from typing import List
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
+from config import MAX_PHOTOS
 from database import db
-from models.imports import ImageB64In, TextIn, UrlIn
+from models.imports import ImageB64In, ImagesB64In, TextIn, UrlIn
 from services.ai import ai_extract
 from services.images import decode_b64, prepare_jpeg
 from services.rate_limit import rate_limit
@@ -46,25 +48,43 @@ async def import_text(body: TextIn, request: Request):
         return await save_recipe(user, data, "text")
 
 
+@router.post("/import/images")
+async def import_images(request: Request, images: List[UploadFile] = File(...)):
+    """Web : les photos arrivent en pièces jointes."""
+    user = await current_user(request)
+    return await import_photos(user, [await image.read() for image in images[:MAX_PHOTOS + 1]])
+
+
+@router.post("/import/images-b64")
+async def import_images_b64(body: ImagesB64In, request: Request):
+    """Téléphone : les photos arrivent en base64, une forme que le téléphone ne peut pas abîmer."""
+    user = await current_user(request)
+    return await import_photos(user, [decode_b64(b64) for b64 in body.images_b64])
+
+
+# Anciennes adresses, pour les versions de l'app qui n'envoient qu'une photo.
 @router.post("/import/image")
 async def import_image(request: Request, image: UploadFile = File(...)):
-    user = await current_user(request)
-    raw = await image.read()
-    logger.info("import image: %d bytes, content_type=%s, head=%r", len(raw), image.content_type, raw[:12])
-    return await import_image_bytes(user, raw)
+    return await import_images(request, [image])
 
 
 @router.post("/import/image-b64")
 async def import_image_b64(body: ImageB64In, request: Request):
-    """Phones send the photo as base64 JSON: no multipart part that a runtime could mangle."""
     user = await current_user(request)
-    raw = decode_b64(body.image_b64)
-    logger.info("import image b64: %d bytes, head=%r", len(raw), raw[:12])
-    return await import_image_bytes(user, raw)
+    return await import_photos(user, [decode_b64(body.image_b64)])
 
 
-async def import_image_bytes(user: dict, raw: bytes):
-    b64 = base64.b64encode(await prepare_jpeg(raw, 2048)).decode()
+async def import_photos(user: dict, photos: List[bytes]):
+    """Une ou plusieurs photos d'une même recette, dans l'ordre des pages. Compte pour un seul import."""
+    if len(photos) > MAX_PHOTOS:
+        raise HTTPException(422, f"{MAX_PHOTOS} photos maximum par recette.")
+    logger.info("import photos: %s bytes", [len(raw) for raw in photos])
+    pages = [base64.b64encode(await prepare_jpeg(raw, 2048)).decode() for raw in photos]
+    if len(pages) == 1:
+        prompt = "Extrais la recette visible sur cette image (capture d'écran ou photo)."
+    else:
+        prompt = (f"Ces {len(pages)} images montrent, dans l'ordre, les pages d'une même recette. "
+                  "Réunis-les en une seule recette complète, sans répéter ce qui apparaît sur plusieurs images.")
     async with ai_import_slot(user):
-        data = await ai_extract("Extrais la recette visible sur cette image (capture d'écran ou photo).", image_b64=b64)
+        data = await ai_extract(prompt, images_b64=pages)
         return await save_recipe(user, data, "photo")
