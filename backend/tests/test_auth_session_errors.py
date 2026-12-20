@@ -36,7 +36,7 @@ def _patch(monkeypatch, behaviour):
                 raise behaviour
             return behaviour
 
-    monkeypatch.setattr(server.httpx, "AsyncClient", FakeClient)
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
 
 
 @pytest.fixture

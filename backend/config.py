@@ -1,0 +1,21 @@
+"""Réglages de l'application : variables d'environnement et constantes."""
+
+import logging
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / ".env")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+
+# Mêmes listes dans l'app : frontend/src/constants.ts
+CATEGORIES = ["Apéritif", "Entrée", "Plat", "Dessert", "Boisson", "Petit-déjeuner", "Autre"]
+MEALS = ("midi", "soir")
+
+# Formule gratuite et garde-fous sur le coût de l'IA (valables pour toutes les formules)
+FREE_AI_IMPORTS = 5  # même valeur que FREE_AI_IMPORTS dans frontend/src/constants.ts
+AI_IMPORTS_PER_MINUTE = 10
+AI_IMPORTS_PER_DAY = 100
+
+MAX_IMAGE_BYTES = 15 * 1024 * 1024
