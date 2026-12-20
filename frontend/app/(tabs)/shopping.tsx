@@ -5,7 +5,8 @@ import { ActivityIndicator, Pressable, RefreshControl, SectionList, Text, TextIn
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
-import { ShoppingItem, api, formatQty } from "@/src/api";
+import { ShoppingItem, api } from "@/src/api";
+import { formatQty } from "@/src/utils/format";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
 import { useSubscription } from "@/src/revenuecat";

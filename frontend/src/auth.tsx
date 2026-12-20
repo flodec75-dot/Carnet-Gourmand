@@ -22,11 +22,17 @@ const extractSessionId = (url?: string | null) => {
   return m ? decodeURIComponent(m[1]) : null;
 };
 
+const extractHandoffCode = (url?: string | null) => url?.match(/[?#&]handoff_code=(\d{6})(?!\d)/)?.[1] ?? null;
+
 type AuthState = {
   user: User | null;
   loading: boolean;
   signingIn: boolean;
   error: string | null;
+  /** True while the app waits for the 6-digit code shown on the Google return page. */
+  awaitingCode: boolean;
+  submitCode: (code: string) => Promise<void>;
+  cancelCode: () => void;
   login: () => Promise<void>;
   logout: () => Promise<void>;
   signInWithSession: (sessionToken: string, user: User) => Promise<void>;
@@ -40,6 +46,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const captured = useRef<string | null>(null);
+  const handoffNonce = useRef<string | null>(null);
+  const [awaitingCode, setAwaitingCode] = useState(false);
 
   // Screens may mount behind the splash before the token is restored; refetch once signed in.
   useEffect(() => {
@@ -97,7 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearSession();
     });
     const sub = Linking.addEventListener("url", ({ url }) => {
-      console.log("[auth] url event", url.replace(/session_id=[^&#]+/, "session_id=***"));
+      console.log("[auth] url event", url.replace(/(session_id|handoff_code)=[^&#]+/g, "$1=***"));
       captured.current = url;
       const sid = extractSessionId(url);
       if (sid) exchange(sid);
@@ -141,6 +149,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [exchange, clearSession]);
 
+  const cancelCode = useCallback(() => {
+    handoffNonce.current = null;
+    setAwaitingCode(false);
+    setError(null);
+  }, []);
+
+  // Trade the parked Google session for ours. The code proves that the person using this app is the
+  // one who signed in on the page, so a sign-in link sent by someone else is useless to them.
+  const submitCode = useCallback(async (code: string) => {
+    const nonce = handoffNonce.current;
+    if (!nonce) return;
+    setSigningIn(true);
+    setError(null);
+    try {
+      const res = await fetch(`${BASE_URL}/api/auth/handoff/claim`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nonce, code }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        handoffNonce.current = null;
+        setAwaitingCode(false);
+        await signInWithSession(data.session_token, data.user);
+        return;
+      }
+      // 400 = wrong code and 5xx = service down: the same code screen can be used again.
+      if (res.status !== 400 && res.status < 500) {
+        handoffNonce.current = null;
+        setAwaitingCode(false);
+      }
+      setError(typeof data.detail === "string" ? data.detail : "Erreur de connexion. Veuillez réessayer.");
+    } catch (e) {
+      console.log("[auth] claim error", String(e));
+      setError("Connexion impossible. Vérifiez votre réseau et réessayez.");
+    } finally {
+      setSigningIn(false);
+    }
+  }, [signInWithSession]);
+
   const login = useCallback(async () => {
     setError(null);
     if (Platform.OS === "web") {
@@ -152,56 +200,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Link that brings the user back into this app (Expo Go dev server, published update, or build).
     const appLink = rawHost?.includes("u.expo.dev") ? Linking.createURL("") : hostUri ? `exp://${hostUri}/--/` : Linking.createURL("");
     // Google returns to our own backend page (always reachable), which parks the session under a
-    // one-time nonce; the app then claims it. No dependency on Expo Go handling the deep link.
+    // one-time nonce and shows a code; the app claims it with that code (passed automatically to the
+    // installed app, typed by the user in Expo Go).
     const nonce = Crypto.getRandomBytes(24).reduce((s, b) => s + b.toString(16).padStart(2, "0"), "");
     const redirectUrl = `${BASE_URL}/api/auth/return?nonce=${nonce}&app=${encodeURIComponent(appLink)}`;
     console.log("[auth] env", Constants.executionEnvironment, rawHost, appLink);
     const authUrl = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
     captured.current = null;
+    handoffNonce.current = nonce;
     try {
       const result = await WebBrowser.openAuthSessionAsync(authUrl, appLink);
       console.log("[auth] result", result.type);
-      let sid = extractSessionId(result.type === "success" ? result.url : null) || extractSessionId(captured.current);
+      const sid = extractSessionId(result.type === "success" ? result.url : null) || extractSessionId(captured.current);
       if (sid) {
         await exchange(sid);
         return;
       }
-      setSigningIn(true);
-      // Claim the parked session (the page may still be posting it): ~20 s.
-      for (let i = 0; i < 14; i++) {
-        let res: Response | null = null;
-        try {
-          res = await fetch(`${BASE_URL}/api/auth/handoff/claim`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ nonce }),
-          });
-        } catch {
-          res = null; // network blip: try again
-        }
-        if (res?.ok) {
-          const data = await res.json();
-          await signInWithSession(data.session_token, data.user);
-          setSigningIn(false);
-          return;
-        }
-        if (res && res.status !== 404 && res.status !== 502) throw new Error(`claim ${res.status}`);
-        sid = extractSessionId(captured.current);
-        if (sid) {
-          setSigningIn(false);
-          await exchange(sid);
-          return;
-        }
-        await new Promise((r) => setTimeout(r, 1500));
+      setAwaitingCode(true);
+      // On Android the link can arrive just after the browser closes.
+      let code = extractHandoffCode(result.type === "success" ? result.url : null);
+      for (let i = 0; i < 5 && !code; i++) {
+        code = extractHandoffCode(captured.current);
+        if (!code) await new Promise((r) => setTimeout(r, 300));
       }
-      setSigningIn(false);
-      if (result.type !== "cancel") setError("La connexion n'a pas abouti. Réessayez.");
+      if (code && handoffNonce.current === nonce) await submitCode(code);
     } catch (e) {
       console.log("[auth] login error", String(e));
       setSigningIn(false);
       setError("Erreur de connexion. Veuillez réessayer.");
     }
-  }, [exchange, signInWithSession]);
+  }, [exchange, submitCode]);
 
   const logout = useCallback(async () => {
     try {
@@ -211,7 +239,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearSession]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, signingIn, error, login, logout, signInWithSession }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, loading, signingIn, error, awaitingCode, submitCode, cancelCode, login, logout, signInWithSession }}>{children}</AuthContext.Provider>
   );
 }
 

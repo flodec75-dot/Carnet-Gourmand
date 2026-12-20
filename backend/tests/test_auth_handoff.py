@@ -107,9 +107,9 @@ class TestHandoff:
     def test_valid_and_first_write_wins(self, s, db):
         n = new_nonce()
         r = s.post(f"{BASE_URL}/api/auth/handoff", json={"nonce": n, "session_id": "TEST_first"})
-        assert r.status_code == 200 and r.json() == {"ok": True}
+        assert r.status_code == 200 and len(r.json()["code"]) == 6
         r2 = s.post(f"{BASE_URL}/api/auth/handoff", json={"nonce": n, "session_id": "TEST_second"})
-        assert r2.status_code == 200
+        assert r2.status_code == 409 and "code" not in r2.json()
         doc = db.auth_handoffs.find_one({"nonce": n})
         assert doc["session_id"] == "TEST_first"
         exp = doc["expires_at"].replace(tzinfo=timezone.utc)
@@ -121,7 +121,6 @@ class TestClaim:
     def test_unknown_nonce_404(self, s):
         r = s.post(f"{BASE_URL}/api/auth/handoff/claim", json={"nonce": new_nonce()})
         assert r.status_code == 404
-        assert r.json()["detail"] == "En attente"
 
     def test_invalid_nonce_400(self, s):
         r = s.post(f"{BASE_URL}/api/auth/handoff/claim", json={"nonce": "nothex"})
@@ -129,8 +128,10 @@ class TestClaim:
 
     def test_fake_session_401_and_consumed(self, s, db):
         n = new_nonce()
-        assert s.post(f"{BASE_URL}/api/auth/handoff", json={"nonce": n, "session_id": "TEST_fake_sid"}).status_code == 200
-        r = s.post(f"{BASE_URL}/api/auth/handoff/claim", json={"nonce": n}, timeout=30)
+        parked = s.post(f"{BASE_URL}/api/auth/handoff", json={"nonce": n, "session_id": "TEST_fake_sid"})
+        assert parked.status_code == 200
+        assert s.post(f"{BASE_URL}/api/auth/handoff/claim", json={"nonce": n}).status_code == 400  # no code
+        r = s.post(f"{BASE_URL}/api/auth/handoff/claim", json={"nonce": n, "code": parked.json()["code"]}, timeout=30)
         assert r.status_code == 401
         assert r.json()["detail"] == "Session Google invalide"
         assert db.auth_handoffs.find_one({"nonce": n}) is None

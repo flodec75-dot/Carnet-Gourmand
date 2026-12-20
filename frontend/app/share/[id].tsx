@@ -8,9 +8,11 @@ import { captureRef } from "react-native-view-shot";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
-import { Recipe, api, formatMinutes, formatQty, recipeAsText, recipeImageSource } from "@/src/api";
+import { Recipe, api, recipeImageSource } from "@/src/api";
+import { formatMinutes, formatQty, recipeAsText } from "@/src/utils/format";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { recipeSections, sectionLabel } from "@/src/utils/sections";
 
 const MAX_INGREDIENTS = 12;
 
@@ -67,8 +69,10 @@ export default function ShareRecipe() {
   }
 
   const time = formatMinutes((recipe.prep_time ?? 0) + (recipe.cook_time ?? 0) || null);
-  const shown = recipe.ingredients.slice(0, MAX_INGREDIENTS);
-  const more = recipe.ingredients.length - shown.length;
+  const sections = recipeSections(recipe);
+  const all = sections.flatMap((s, i) => s.ingredients.map((ing, n) => ({ ...ing, part: n === 0 ? sectionLabel(s.name, i) : null })));
+  const shown = all.slice(0, MAX_INGREDIENTS);
+  const more = all.length - shown.length;
 
   return (
     <View style={styles.root} testID="share-screen">
@@ -101,9 +105,12 @@ export default function ShareRecipe() {
             <View style={styles.divider} />
             <Text style={styles.cardSection}>Ingrédients</Text>
             {shown.map((ing, i) => (
-              <View key={i} style={styles.ingRow}>
-                <Text style={styles.ingQty}>{[formatQty(ing.quantity, 1), ing.unit].filter(Boolean).join(" ")}</Text>
-                <Text style={styles.ingName}>{ing.name}</Text>
+              <View key={i}>
+                {sections.length > 1 && ing.part && <Text style={styles.part}>{ing.part}</Text>}
+                <View style={styles.ingRow}>
+                  <Text style={styles.ingQty}>{[formatQty(ing.quantity, 1), ing.unit].filter(Boolean).join(" ")}</Text>
+                  <Text style={styles.ingName}>{ing.name}</Text>
+                </View>
               </View>
             ))}
             {more > 0 && <Text style={styles.more}>+ {more} autres ingrédients</Text>}
@@ -158,6 +165,7 @@ const useStyles = makeStyles((c) => ({
   meta: { fontFamily: fonts.medium, fontSize: 13, color: c.onSurface, marginRight: spacing.sm },
   divider: { height: 1, backgroundColor: c.divider, marginVertical: spacing.lg },
   cardSection: { fontFamily: fonts.displayBold, fontSize: 22, color: c.onSurface, marginBottom: spacing.xs },
+  part: { fontFamily: fonts.bold, fontSize: 14, color: c.onSurface, marginTop: spacing.sm },
   ingRow: { flexDirection: "row", gap: spacing.md, paddingVertical: 4 },
   ingQty: { width: 80, fontFamily: fonts.bold, fontSize: 14, color: c.brandPrimary },
   ingName: { flex: 1, fontFamily: fonts.body, fontSize: 14, color: c.onSurface },

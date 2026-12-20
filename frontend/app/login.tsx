@@ -1,7 +1,9 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
@@ -14,7 +16,9 @@ const HERO =
 
 export default function Login() {
   const insets = useSafeAreaInsets();
-  const { login, signingIn, error } = useAuth();
+  const { login, signingIn, error, awaitingCode, submitCode, cancelCode } = useAuth();
+  const [code, setCode] = useState("");
+  const codeReady = code.length === 6 && !signingIn;
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -27,7 +31,7 @@ export default function Login() {
         locations={[0, 0.45, 1]}
         style={styles.scrim}
       />
-      <View style={[styles.content, { paddingTop: insets.top + spacing.xxxl, paddingBottom: insets.bottom + spacing.xl }]}>
+      <KeyboardAvoidingView behavior="padding" style={[styles.content, { paddingTop: insets.top + spacing.xxxl, paddingBottom: insets.bottom + spacing.xl }]}>
         <View style={styles.brandBlock}>
           <Text style={styles.kicker}>VOS RECETTES, ENFIN RANGÉES</Text>
           <Text style={styles.title} testID="login-title">Carnet{"\n"}Gourmand</Text>
@@ -41,9 +45,36 @@ export default function Login() {
               {error}
             </Text>
           )}
+          {awaitingCode ? (
+            <View testID="login-code-form">
+              <Text style={styles.codeLabel}>Saisissez le code à 6 chiffres affiché sur la page après la connexion Google.</Text>
+              <TextInput
+                testID="login-code-input"
+                value={code}
+                onChangeText={(t) => setCode(t.replace(/\D/g, "").slice(0, 6))}
+                keyboardType="number-pad"
+                maxLength={6}
+                placeholder="000000"
+                placeholderTextColor={colors.muted}
+                style={styles.codeInput}
+              />
+              <Pressable
+                testID="login-code-submit"
+                onPress={() => submitCode(code)}
+                disabled={!codeReady}
+                style={[styles.button, !codeReady && { opacity: 0.5 }]}
+              >
+                {signingIn ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.buttonText}>Valider le code</Text>}
+              </Pressable>
+              <Pressable testID="login-code-cancel" onPress={() => { setCode(""); cancelCode(); }} style={styles.codeCancel}>
+                <Text style={styles.altText}>Annuler</Text>
+              </Pressable>
+            </View>
+          ) : (
+          <>
           <Pressable
             testID="login-google-button"
-            onPress={login}
+            onPress={() => { setCode(""); login(); }}
             disabled={signingIn}
             style={({ pressed }) => [styles.button, pressed && { opacity: 0.85 }]}
           >
@@ -68,8 +99,10 @@ export default function Login() {
               </Pressable>
             )}
           </View>
+          </>
+          )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -93,6 +126,9 @@ const useStyles = makeStyles((c) => ({
     gap: spacing.sm,
   },
   buttonText: { fontFamily: fonts.bold, fontSize: 16, color: c.onBrandPrimary },
+  codeLabel: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 22, color: c.onSurfaceInverse, marginBottom: spacing.md },
+  codeInput: { height: 56, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.bold, fontSize: 24, letterSpacing: 8, textAlign: "center", marginBottom: spacing.md },
+  codeCancel: { height: 48, alignItems: "center", justifyContent: "center" },
   altRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   alt: { flex: 1, height: 52, borderRadius: radius.lg, borderWidth: 1, borderColor: "rgba(255,255,255,0.5)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
   altText: { fontFamily: fonts.bold, fontSize: 15, color: c.onSurfaceInverse },

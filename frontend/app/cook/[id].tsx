@@ -7,9 +7,11 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
-import { Recipe, api, formatQty } from "@/src/api";
+import { Recipe, api } from "@/src/api";
+import { formatQty } from "@/src/utils/format";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { cookSteps, recipeSections, sectionLabel } from "@/src/utils/sections";
 
 export default function CookMode() {
   const { id, servings } = useLocalSearchParams<{ id: string; servings?: string }>();
@@ -40,7 +42,10 @@ export default function CookMode() {
     );
   }
 
-  const total = recipe.steps.length;
+  const sections = recipeSections(recipe);
+  const steps = cookSteps(sections);
+  const total = steps.length;
+  const currentStep = steps[step];
   const factor = (Number(servings) || recipe.servings) / (recipe.servings || 1);
   const last = step >= total - 1;
 
@@ -60,14 +65,19 @@ export default function CookMode() {
         <View style={[styles.progressFill, { width: `${((step + 1) / total) * 100}%` }]} />
       </View>
 
+      {currentStep?.part && (
+        <Text style={styles.partLabel} numberOfLines={1} testID="cook-part-name">
+          {currentStep.part}
+        </Text>
+      )}
       <Text style={styles.stepLabel} testID="cook-step-indicator">
-        Étape {step + 1} sur {total}
+        Étape {currentStep?.number ?? 1} sur {currentStep?.total ?? total}
       </Text>
       <Text style={styles.recipeTitle} numberOfLines={1}>{recipe.title}</Text>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: spacing.xl }}>
         <Animated.Text key={step} entering={FadeIn.duration(250)} style={styles.instruction} testID="cook-step-text">
-          {recipe.steps[step]}
+          {currentStep?.text}
         </Animated.Text>
       </ScrollView>
 
@@ -101,10 +111,15 @@ export default function CookMode() {
               </Pressable>
             </View>
             <ScrollView>
-              {recipe.ingredients.map((ing, i) => (
-                <View key={i} style={styles.ingRow}>
-                  <Text style={styles.ingQty}>{[formatQty(ing.quantity, factor), ing.unit].filter(Boolean).join(" ")}</Text>
-                  <Text style={styles.ingName}>{ing.name}</Text>
+              {sections.map((s, n) => (
+                <View key={n}>
+                  {sections.length > 1 && s.ingredients.length > 0 && <Text style={styles.sheetPart}>{sectionLabel(s.name, n)}</Text>}
+                  {s.ingredients.map((ing, i) => (
+                    <View key={i} style={styles.ingRow}>
+                      <Text style={styles.ingQty}>{[formatQty(ing.quantity, factor), ing.unit].filter(Boolean).join(" ")}</Text>
+                      <Text style={styles.ingName}>{ing.name}</Text>
+                    </View>
+                  ))}
                 </View>
               ))}
             </ScrollView>
@@ -123,6 +138,7 @@ const useStyles = makeStyles((c) => ({
   ingBtnText: { fontFamily: fonts.medium, fontSize: 14, color: c.onSurface },
   progressTrack: { height: 4, backgroundColor: c.surfaceTertiary, borderRadius: 2, marginTop: spacing.lg, overflow: "hidden" },
   progressFill: { height: 4, backgroundColor: c.brandPrimary },
+  partLabel: { fontFamily: fonts.bold, fontSize: 18, color: c.onSurface, marginTop: spacing.xl, marginBottom: -spacing.lg },
   stepLabel: { fontFamily: fonts.displayBold, fontSize: 36, color: c.brandPrimary, marginTop: spacing.xl },
   recipeTitle: { fontFamily: fonts.medium, fontSize: 14, color: c.muted },
   instruction: { fontFamily: fonts.medium, fontSize: 26, lineHeight: 38, color: c.onSurface },
@@ -136,6 +152,7 @@ const useStyles = makeStyles((c) => ({
   sheet: { maxHeight: "75%", backgroundColor: c.surfaceSecondary, padding: spacing.xl, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   sheetHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.sm },
   sheetTitle: { fontFamily: fonts.displayBold, fontSize: 30, color: c.onSurface },
+  sheetPart: { fontFamily: fonts.bold, fontSize: 16, color: c.onSurface, marginTop: spacing.lg },
   ingRow: { flexDirection: "row", paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: c.divider, gap: spacing.lg },
   ingQty: { width: 96, fontFamily: fonts.bold, fontSize: 17, color: c.brandPrimary },
   ingName: { flex: 1, fontFamily: fonts.body, fontSize: 17, lineHeight: 24, color: c.onSurface },

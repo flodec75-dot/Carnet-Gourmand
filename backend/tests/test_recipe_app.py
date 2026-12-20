@@ -59,9 +59,9 @@ class TestAuth:
         r = requests.get(f"{API}/auth/me", headers={"Authorization": "Bearer nope_xyz"}, timeout=20)
         assert r.status_code == 401
 
-    def test_me_cookie(self):
+    def test_me_cookie_is_ignored(self):
         r = requests.get(f"{API}/auth/me", cookies={"session_token": TOKEN}, timeout=20)
-        assert r.status_code == 200 and r.json()["user_id"] == "user_test01"
+        assert r.status_code == 401
 
     def test_session_fake_id(self):
         r = requests.post(f"{API}/auth/session", json={"session_id": "fake_123"}, timeout=30)

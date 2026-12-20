@@ -23,7 +23,7 @@ export type LocalFile = {
 };
 
 export type UploadOptions = {
-  files: Record<string, LocalFile>; // form field name -> file
+  files: Record<string, LocalFile | LocalFile[]>; // form field name -> file(s)
   fields?: Record<string, string>;
   method?: "POST" | "PUT";
   headers?: Record<string, string>; // auth only; never Content-Type
@@ -50,8 +50,8 @@ export async function toFormDataPart(file: LocalFile): Promise<Blob> {
 export async function uploadForm(url: string, opts: UploadOptions): Promise<Response> {
   const form = new FormData();
   for (const [k, v] of Object.entries(opts.fields ?? {})) form.append(k, v);
-  for (const [field, file] of Object.entries(opts.files)) {
-    form.append(field, await toFormDataPart(file), fileNameFor(file));
+  for (const [field, value] of Object.entries(opts.files)) {
+    for (const file of Array.isArray(value) ? value : [value]) form.append(field, await toFormDataPart(file), fileNameFor(file));
   }
   const init = {
     method: opts.method ?? "POST",
