@@ -1,12 +1,12 @@
-"""Extraction d'une recette par l'IA. Pour changer de fournisseur, seul ce fichier est à modifier."""
+"""Extraction d'une recette par l'IA (Google Gemini). Pour changer de fournisseur, seul ce fichier est à modifier."""
 
+import asyncio
 import json
 import logging
 import os
-import uuid
 from typing import List, Optional
 
-from emergentintegrations.llm.chat import ImageContent, LlmChat, UserMessage
+import httpx
 from fastapi import HTTPException
 
 from config import CATEGORIES
@@ -30,21 +30,35 @@ def parse_json(text: str) -> dict:
     return json.loads(text[start:end + 1])
 
 
+async def ask_model(user_text: str, images_b64: List[str]) -> str:
+    """Envoie le texte et les images (JPEG, dans l'ordre) à Gemini et renvoie sa réponse en texte."""
+    model = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+    images = [{"inlineData": {"mimeType": "image/jpeg", "data": b64}} for b64 in images_b64]
+    body = {
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": [{"role": "user", "parts": [*images, {"text": user_text}]}],
+        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 16384},
+    }
+    async with httpx.AsyncClient(timeout=120) as client:
+        for attempt in range(2):
+            r = await client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, json=body,
+            )
+            if r.status_code not in (500, 503) or attempt:
+                break
+            await asyncio.sleep(2)  # surcharge passagère chez Google : un seul nouvel essai
+    if r.status_code != 200:
+        raise RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")
+    parts = r.json()["candidates"][0]["content"]["parts"]
+    return "".join(p.get("text", "") for p in parts if not p.get("thought"))
+
+
 async def ai_extract(user_text: str, images_b64: Optional[List[str]] = None) -> dict:
-    chat = LlmChat(
-        api_key=os.environ["EMERGENT_LLM_KEY"],
-        session_id=f"extract_{uuid.uuid4().hex}",
-        system_message=SYSTEM_PROMPT,
-    ).with_model("openai", "gpt-5.4")
-    if images_b64:
-        msg = UserMessage(text=user_text, file_contents=[ImageContent(image_base64=b64) for b64 in images_b64])
-    else:
-        msg = UserMessage(text=user_text)
     try:
-        reply = await chat.send_message(msg)
-        data = parse_json(reply)
+        data = parse_json(await ask_model(user_text, images_b64 or []))
     except Exception as exc:
-        logger.error("ai_extract failed: %s", exc)
+        logger.error("ai_extract failed: %r", exc)
         raise HTTPException(502, "L'extraction de la recette a échoué. Réessayez.")
     parts = [p for p in data.get("sections") or [] if isinstance(p, dict)] or [data]
     has_content = any(p.get("ingredients") or p.get("steps") for p in parts)

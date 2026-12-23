@@ -11,8 +11,9 @@ from database import db
 
 
 def client_ip(request: Request) -> str:
-    """Best-effort caller address. Cloudflare sits in front in production and sets cf-connecting-ip."""
-    return request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "unknown")
+    """Adresse de l'appelant. Cloud Run l'ajoute à la fin de X-Forwarded-For ; ce qui précède peut être inventé."""
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+    return forwarded or (request.client.host if request.client else "unknown")
 
 
 async def rate_limit(key: str, limit: int, window_s: int, message: str = "Trop de tentatives. Réessayez plus tard.") -> None:

@@ -5,7 +5,8 @@ photo, les ranger et les cuisiner pas à pas.
 
 - **Application** : Expo / React Native, TypeScript — dossier `frontend/`
 - **Serveur** : FastAPI, Python, base MongoDB — dossier `backend/`
-- **Services externes** : Emergent (connexion Google, IA, stockage des photos), Clerk (SMS), RevenueCat (abonnement)
+- **Services externes** : Google Cloud Run (serveur), MongoDB Atlas (données), Cloudflare R2 (photos), Google Gemini (IA),
+  connexion Google, RevenueCat (abonnement), Expo EAS (création de l'app)
 
 ## Où trouver quoi
 
@@ -19,11 +20,11 @@ photo, les ranger et les cuisiner pas à pas.
 | `models/` | Forme des données, un fichier par sujet |
 | `routes/` | Adresses de l'API, un fichier par sujet (recettes, import, courses…) |
 | `services/` | Le travail lui-même : IA, lecture des liens, images, abonnement… |
+| `outils/` | Transfert depuis Emergent et sauvegardes |
 | `templates/` | Page affichée après la connexion Google sur téléphone |
 
 Une route vérifie l'utilisateur, appelle un service et renvoie le résultat. Pour changer de fournisseur, un seul
-fichier est concerné : `services/ai.py` (IA), `services/storage.py` (photos), `services/google_auth.py` (Google ;
-l'adresse de la page de connexion est dans `frontend/src/auth.tsx`).
+fichier est concerné : `services/ai.py` (IA), `services/storage.py` (photos), `services/google_auth.py` (Google).
 
 ### Application (`frontend/`)
 
@@ -37,17 +38,62 @@ l'adresse de la page de connexion est dans `frontend/src/auth.tsx`).
 | `src/constants.ts` | Valeurs partagées |
 | `src/theme.ts`, `src/fonts.ts` | Couleurs, polices, espacements |
 
-## Réglages du serveur (`backend/.env`)
+## Réglages du serveur
+
+Les noms sont dans `backend/env.example`. Sur votre ordinateur, copiez ce fichier sous le nom `backend/.env` ; sur
+Cloud Run, saisissez-les dans « Variables et secrets ». **Ne mettez jamais ces valeurs dans GitHub.**
 
 | Variable | Utilité |
 |---|---|
-| `MONGO_URL`, `DB_NAME` | Base de données |
-| `EMERGENT_LLM_KEY` | Extraction par l'IA |
-| `EMERGENT_STORAGE_KEY` | Stockage des photos |
-| `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Connexion par SMS |
+| `MONGO_URL`, `DB_NAME` | Base MongoDB Atlas. `carnet_test` pour les essais, `carnet_gourmand` pour la vraie base |
+| `PUBLIC_URL` | Adresse du serveur, sans `/` à la fin |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Connexion Google |
+| `GEMINI_API_KEY` | Extraction par l'IA (modèle : `GEMINI_MODEL`, facultatif) |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Photos et sauvegardes |
 | `REVENUECAT_SECRET_KEY` | Vérification de l'abonnement Pro. Sans elle, le serveur n'applique pas les limites Pro |
 
-Ne mettez jamais ces clés dans GitHub.
+## Installer le serveur sur Cloud Run
+
+1. Créez un service relié à ce dépôt GitHub, avec le fichier `backend/Dockerfile` (dossier de construction : `backend`).
+2. Région `europe-west1` (Belgique), accès public autorisé, 1 processeur, 1 Gio de mémoire, 0 instance au minimum et
+   2 au maximum. Ce maximum limite la dépense en cas d'abus.
+3. Saisissez les réglages ci-dessus. `PUBLIC_URL` n'est connue qu'après la première installation : ajoutez-la ensuite.
+4. Dans la console Google (« Clients » OAuth, type « Application Web »), déclarez l'adresse de retour :
+   `<PUBLIC_URL>/api/auth/google/callback`.
+5. Dans Atlas, autorisez les connexions depuis `0.0.0.0/0` : Cloud Run n'a pas d'adresse fixe. Le mot de passe de la base
+   est alors la seule protection : il doit être long et généré au hasard.
+6. Vérifiez que `<PUBLIC_URL>/health` répond `{"status":"ok"}`.
+
+## Créer l'application avec Expo EAS
+
+Dans `frontend/`, créez la variable `EXPO_PUBLIC_BACKEND_URL` (même valeur que `PUBLIC_URL`) et les clés publiques
+`EXPO_PUBLIC_REVENUECAT_…` dans les environnements EAS `preview` et `production`, puis :
+
+```bash
+npx eas-cli build --profile preview --platform android
+```
+
+## Transférer les données depuis Emergent
+
+Mettez les fichiers téléchargés dans `backend/donnees/emergent/` (`users.json`, `recipes.json`, `shopping.json`,
+`meal_plan.json`, `files.json`). Le dossier `donnees/` n'est jamais envoyé sur GitHub. Puis, depuis `backend/` :
+
+```bash
+python -m outils.importer_donnees donnees/emergent              # vérifie, n'écrit rien
+python -m outils.importer_donnees donnees/emergent --appliquer  # copie dans la base
+python -m outils.copier_photos                                  # copie les photos vers R2
+```
+
+La copie refuse d'écrire dans une base qui contient déjà des données. Pour la bascule finale, utilisez une base neuve
+en changeant `DB_NAME`.
+
+## Sauvegarder
+
+La formule gratuite d'Atlas ne fait pas de sauvegarde. Chaque semaine, et avant tout changement important :
+
+```bash
+python -m outils.sauvegarder --vers-r2
+```
 
 ## Tester le serveur
 
@@ -58,6 +104,6 @@ cd backend
 python -m pytest -c tests/local/pytest.ini tests/local
 ```
 
-Les autres fichiers de `backend/tests/` s'exécutent dans l'environnement Emergent, sur un serveur en marche.
+Les autres fichiers de `backend/tests/` datent d'Emergent et s'exécutaient là-bas, sur un serveur en marche.
 
 Les conventions du modèle Expo d'origine sont décrites dans `TEMPLATE.md`.

@@ -109,7 +109,7 @@ def test_import_one_image(run, ai, make_jpeg):
         assert r.status_code == 200 and r.json()["source_type"] == "photo"
         r = await c.post("/api/import/image-b64", json={"image_b64": base64.b64encode(raw).decode()})
         assert r.status_code == 200
-        assert [len(m.file_contents) for m in ai.messages] == [1, 1]
+        assert [len(m.images) for m in ai.messages] == [1, 1]
         assert (await c.post("/api/import/image-b64", json={"image_b64": "AAAA"})).status_code == 400
     run(s)
 

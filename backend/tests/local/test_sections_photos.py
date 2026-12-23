@@ -75,7 +75,7 @@ def test_import_several_photos(run, ai, make_jpeg, phone):
         from io import BytesIO
 
         from PIL import Image
-        widths = [Image.open(BytesIO(base64.b64decode(f.image_base64))).width for f in ai.messages[0].file_contents]
+        widths = [Image.open(BytesIO(base64.b64decode(b64))).width for b64 in ai.messages[0].images]
         assert widths == [40, 50, 60]  # l'ordre des pages est gardé
         assert (await c.get("/api/usage")).json() == {"ai_imports": 1}
         assert (await send(c, [make_jpeg()] * 9)).status_code == 422

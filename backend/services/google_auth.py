@@ -1,54 +1,86 @@
-"""Connexion Google, via le service d'Emergent."""
+"""Connexion Google : échange avec Google et compte correspondant dans l'app."""
 
+import base64
+import hashlib
 import logging
+import os
+import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
+from urllib.parse import urlencode
 
 import httpx
+import jwt
 from fastapi import HTTPException
 
 from database import db
+from services.sessions import new_session, public_user
 
 logger = logging.getLogger(__name__)
 
+AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+TOKEN_URL = "https://oauth2.googleapis.com/token"
+ISSUERS = ("https://accounts.google.com", "accounts.google.com")
 
-async def sign_in_with_google(session_id: str) -> dict:
-    """Vérifie la connexion Google, crée ou met à jour le compte, puis ouvre une session."""
+
+def redirect_uri() -> str:
+    """Adresse de retour. Elle doit être déclarée à l'identique dans la console Google."""
+    return os.environ["PUBLIC_URL"].strip().rstrip("/") + "/api/auth/google/callback"
+
+
+def google_login_url(state: str, verifier: str) -> str:
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    return f"{AUTH_URL}?" + urlencode({
+        "client_id": os.environ["GOOGLE_CLIENT_ID"], "redirect_uri": redirect_uri(), "response_type": "code",
+        "scope": "openid email profile", "state": state, "code_challenge": challenge, "code_challenge_method": "S256",
+        "prompt": "select_account",
+    })
+
+
+async def fetch_google_profile(code: str, verifier: str) -> dict:
+    """Échange le code de Google contre l'identité de la personne : sub, email, name, picture."""
     try:
-        async with httpx.AsyncClient(timeout=20) as hc:
-            r = await hc.get(
-                "https://api.emergent.sh/auth/v1/env/oauth/session-data",
-                headers={"X-Session-ID": session_id},
-            )
-        data = r.json() if r.status_code == 200 else None
-    except Exception as exc:
-        logger.warning("session-data failed: %s", exc)
+        async with httpx.AsyncClient(timeout=20) as client:
+            r = await client.post(TOKEN_URL, data={
+                "code": code, "client_id": os.environ["GOOGLE_CLIENT_ID"], "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
+                "redirect_uri": redirect_uri(), "grant_type": "authorization_code", "code_verifier": verifier,
+            })
+    except httpx.HTTPError as exc:
+        logger.warning("google token request failed: %r", exc)
         raise HTTPException(502, "Service de connexion indisponible")
-    if not isinstance(data, dict) or not data.get("email") or not data.get("session_token"):
-        raise HTTPException(401, "Session Google invalide")
-    email = data["email"].strip().lower()
-    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    if r.status_code != 200:
+        logger.warning("google token refused: %s %s", r.status_code, r.text[:200])
+        raise HTTPException(401, "Connexion Google refusée")
+    # Le jeton vient directement de Google par une connexion chiffrée : sa signature n'a pas à être revérifiée.
+    try:
+        claims = jwt.decode(r.json()["id_token"], options={"verify_signature": False})
+    except (KeyError, ValueError, jwt.PyJWTError):
+        raise HTTPException(401, "Réponse de Google illisible")
+    valid = (claims.get("iss") in ISSUERS and claims.get("aud") == os.environ["GOOGLE_CLIENT_ID"]
+             and claims.get("exp", 0) > time.time() and claims.get("sub"))
+    if not valid or not claims.get("email") or claims.get("email_verified") is not True:
+        raise HTTPException(401, "Adresse Google non vérifiée")
+    return {"sub": claims["sub"], "email": claims["email"].strip().lower(), "name": claims.get("name"), "picture": claims.get("picture")}
+
+
+async def sign_in_google_user(profile: dict) -> dict:
+    """Retrouve le compte par son adresse e-mail (ou le crée), puis ouvre une session."""
+    fields = {"name": profile["name"] or profile["email"], "picture": profile["picture"], "google_sub": profile["sub"], "email_verified": True}
+    existing = await db.users.find_one({"email": profile["email"]}, {"_id": 0})
     if existing:
         user_id = existing["user_id"]
-        update: dict = {"$set": {"name": data.get("name"), "picture": data.get("picture"), "email_verified": True}}
+        update: dict = {"$set": fields}
         if existing.get("password_hash") and not existing.get("email_verified"):
-            # Google proves the address belongs to this person; a password set by whoever registered
-            # the (unverified) address first is dropped, and that person's sessions are closed.
+            # Google prouve que l'adresse appartient à cette personne : le mot de passe choisi par
+            # quelqu'un qui aurait inscrit l'adresse avant elle est supprimé, et ses sessions fermées.
             update["$unset"] = {"password_hash": ""}
             await db.user_sessions.delete_many({"user_id": user_id})
         await db.users.update_one({"user_id": user_id}, update)
     else:
         user_id = f"user_{uuid.uuid4().hex[:12]}"
         await db.users.insert_one({
-            "user_id": user_id, "email": email, "name": data.get("name"), "picture": data.get("picture"),
-            "email_verified": True, "created_at": datetime.now(timezone.utc).isoformat(),
+            "user_id": user_id, "email": profile["email"], "auth_provider": "google", **fields,
+            "created_at": datetime.now(timezone.utc).isoformat(),
         })
-    token = data["session_token"]
-    now = datetime.now(timezone.utc)
-    await db.user_sessions.update_one(
-        {"session_token": token},
-        {"$set": {"session_token": token, "user_id": user_id, "expires_at": now + timedelta(days=7), "created_at": now}},
-        upsert=True,
-    )
-    user = await db.users.find_one({"user_id": user_id}, {"_id": 0, "password_hash": 0})
-    return {"session_token": token, "user": user}
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    return {"session_token": await new_session(user_id), "user": public_user(user)}

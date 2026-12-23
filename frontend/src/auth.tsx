@@ -1,5 +1,4 @@
 import * as Linking from "expo-linking";
-import { router } from "expo-router";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
@@ -10,18 +9,10 @@ import { AuthError, BASE_URL, User, api, setAuthToken, setUnauthorizedHandler } 
 import { queryClient } from "@/src/query-client";
 import { storage } from "@/src/utils/storage";
 
-WebBrowser.maybeCompleteAuthSession();
-
 const TOKEN_KEY = "auth_token";
 const USER_KEY = "auth_user";
-const LAST_SID_KEY = "auth_last_session_id";
-const sentSessionIds = new Set<string>();
 
-const extractSessionId = (url?: string | null) => {
-  const m = url?.match(/[?#&]session_id=([^&#]+)/);
-  return m ? decodeURIComponent(m[1]) : null;
-};
-
+/** Code que la page de retour de Google transmet à l'app installée. */
 const extractHandoffCode = (url?: string | null) => url?.match(/[?#&]handoff_code=(\d{6})(?!\d)/)?.[1] ?? null;
 
 type AuthState = {
@@ -70,66 +61,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(u);
   }, []);
 
-  const exchange = useCallback(async (sessionId: string, silent = false): Promise<boolean> => {
-    if (sentSessionIds.has(sessionId)) return false;
-    sentSessionIds.add(sessionId);
-    await storage.setItem(LAST_SID_KEY, sessionId);
-    setSigningIn(true);
-    setError(null);
-    try {
-      const res = await fetch(`${BASE_URL}/api/auth/session`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionId }),
-      });
-      if (!res.ok) throw new Error(`exchange failed ${res.status}`);
-      const data = await res.json();
-      await signInWithSession(data.session_token, data.user);
-      console.log("[auth] signed in", data.user?.email);
-      if (Platform.OS === "web" && typeof window !== "undefined") {
-        window.history.replaceState(window.history.state, "", `${window.location.pathname}`);
-        router.replace("/");
-      }
-      return true;
-    } catch (e) {
-      console.log("[auth] exchange error", String(e));
-      if (!silent) setError("Erreur de connexion. Veuillez réessayer.");
-      return false;
-    } finally {
-      setSigningIn(false);
-    }
-  }, [signInWithSession]);
-
   useEffect(() => {
     setUnauthorizedHandler(() => {
       clearSession();
     });
     const sub = Linking.addEventListener("url", ({ url }) => {
-      console.log("[auth] url event", url.replace(/(session_id|handoff_code)=[^&#]+/g, "$1=***"));
+      console.log("[auth] url event", url.replace(/handoff_code=[^&#]+/g, "handoff_code=***"));
       captured.current = url;
-      const sid = extractSessionId(url);
-      if (sid) exchange(sid);
     });
     (async () => {
-      let sid: string | null = null;
-      if (Platform.OS === "web" && typeof window !== "undefined") {
-        sid = extractSessionId(window.location.hash) || extractSessionId(window.location.search);
-      } else {
-        sid = extractSessionId(await Linking.getInitialURL());
-      }
-      const lastSid = await storage.getItem(LAST_SID_KEY, null);
       const stored = await storage.secureGet(TOKEN_KEY, null);
-      const hasStored = typeof stored === "string" && !!stored;
-      // A launch link keeps its session_id; never resend one already used.
-      if (sid && sid !== lastSid && (await exchange(sid, hasStored))) {
-        setLoading(false);
-        return;
-      }
-      if (sid && Platform.OS === "web") {
-        window.history.replaceState(window.history.state, "", window.location.pathname);
-      }
-      if (hasStored) {
-        setAuthToken(stored as string);
+      if (typeof stored === "string" && stored) {
+        setAuthToken(stored);
         try {
           const me = await api<User>("/auth/me");
           await storage.setItem(USER_KEY, JSON.stringify(me));
@@ -147,7 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     })();
     return () => sub.remove();
-  }, [exchange, clearSession]);
+  }, [clearSession]);
 
   const cancelCode = useCallback(() => {
     handoffNonce.current = null;
@@ -155,7 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setError(null);
   }, []);
 
-  // Trade the parked Google session for ours. The code proves that the person using this app is the
+  // Trade the Google sign-in waiting on the server for a session. The code proves that the person using this app is the
   // one who signed in on the page, so a sign-in link sent by someone else is useless to them.
   const submitCode = useCallback(async (code: string) => {
     const nonce = handoffNonce.current;
@@ -163,7 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSigningIn(true);
     setError(null);
     try {
-      const res = await fetch(`${BASE_URL}/api/auth/handoff/claim`, {
+      const res = await fetch(`${BASE_URL}/api/auth/google/claim`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nonce, code }),
@@ -191,31 +134,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async () => {
     setError(null);
-    if (Platform.OS === "web") {
-      window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(`${window.location.origin}/`)}`;
-      return;
-    }
     const rawHost = Constants.expoConfig?.hostUri;
     const hostUri = rawHost?.split("?")[0];
     // Link that brings the user back into this app (Expo Go dev server, published update, or build).
     const appLink = rawHost?.includes("u.expo.dev") ? Linking.createURL("") : hostUri ? `exp://${hostUri}/--/` : Linking.createURL("");
-    // Google returns to our own backend page (always reachable), which parks the session under a
-    // one-time nonce and shows a code; the app claims it with that code (passed automatically to the
-    // installed app, typed by the user in Expo Go).
+    // Google returns to a page of our server, which shows a 6-digit code. The app claims the session with
+    // its one-time nonce and that code (passed automatically to the installed app, typed otherwise).
     const nonce = Crypto.getRandomBytes(24).reduce((s, b) => s + b.toString(16).padStart(2, "0"), "");
-    const redirectUrl = `${BASE_URL}/api/auth/return?nonce=${nonce}&app=${encodeURIComponent(appLink)}`;
     console.log("[auth] env", Constants.executionEnvironment, rawHost, appLink);
-    const authUrl = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+    const authUrl = `${BASE_URL}/api/auth/google/start?nonce=${nonce}&app=${encodeURIComponent(appLink)}`;
     captured.current = null;
     handoffNonce.current = nonce;
     try {
+      if (Platform.OS === "web") setAwaitingCode(true);
       const result = await WebBrowser.openAuthSessionAsync(authUrl, appLink);
       console.log("[auth] result", result.type);
-      const sid = extractSessionId(result.type === "success" ? result.url : null) || extractSessionId(captured.current);
-      if (sid) {
-        await exchange(sid);
-        return;
-      }
+      if (handoffNonce.current !== nonce) return; // cancelled or already signed in
       setAwaitingCode(true);
       // On Android the link can arrive just after the browser closes.
       let code = extractHandoffCode(result.type === "success" ? result.url : null);
@@ -227,9 +161,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.log("[auth] login error", String(e));
       setSigningIn(false);
+      setAwaitingCode(false);
       setError("Erreur de connexion. Veuillez réessayer.");
     }
-  }, [exchange, submitCode]);
+  }, [submitCode]);
 
   const logout = useCallback(async () => {
     try {

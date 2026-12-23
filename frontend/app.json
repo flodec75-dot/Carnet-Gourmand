@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Carnet Gourmand",
-    "slug": "frontend",
+    "slug": "carnet-gourmand",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -77,8 +77,7 @@
           "cameraPermission": "Photographiez une recette pour l'importer",
           "recordAudioAndroid": false
         }
-      ],
-      "@clerk/expo"
+      ]
     ],
     "experiments": {
       "typedRoutes": true

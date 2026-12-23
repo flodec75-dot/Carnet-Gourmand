@@ -8,22 +8,16 @@ background:#D46B53;color:#fff;padding:14px 22px;border-radius:12px;text-decorati
 </head><body><div><h1 id="t">Connexion en cours…</h1><div id="c" style="display:none"></div><p id="m"></p><a id="b" style="display:none">Retourner à l’app</a></div>
 <script>
 (function(){
-  var q=new URLSearchParams(location.search), h=new URLSearchParams(location.hash.replace(/^#/,''));
-  var sid=h.get('session_id')||q.get('session_id'), nonce=q.get('nonce'), app=__APP__;
-  try{history.replaceState(null,'',location.pathname+'?nonce='+encodeURIComponent(nonce||''));}catch(e){}
-  function done(code){
-    document.getElementById('t').textContent=code?'Votre code de connexion':'Connexion impossible';
-    document.getElementById('m').textContent=code?'Fermez cette page et saisissez ce code dans Carnet Gourmand. Ne le donnez à personne : si vous n’avez pas demandé cette connexion depuis l’app, ignorez-le.':'Fermez cette page et réessayez depuis l’app.';
-    if(!code)return;
-    var c=document.getElementById('c');c.textContent=code;c.style.display='block';
-    // Only the installed app's own scheme gets the code: an exp:// link could open somebody else's project.
-    if(app.indexOf('carnetgourmand://')===0){
-      var link='carnetgourmand://?handoff_code='+code;
-      var b=document.getElementById('b');b.href=link;b.style.display='inline-block';setTimeout(function(){location.href=link},300);
-    }
+  var code=__CODE__, app=__APP__;
+  try{history.replaceState(null,'',location.pathname);}catch(e){}
+  document.getElementById('t').textContent=code?'Votre code de connexion':'Connexion impossible';
+  document.getElementById('m').textContent=code?'Fermez cette page et saisissez ce code dans Carnet Gourmand. Ne le donnez à personne : si vous n’avez pas demandé cette connexion depuis l’app, ignorez-le.':'Fermez cette page et réessayez depuis l’app.';
+  if(!code)return;
+  var c=document.getElementById('c');c.textContent=code;c.style.display='block';
+  // Seule l'app installée reçoit le code toute seule : un lien exp:// pourrait ouvrir le projet de quelqu'un d'autre.
+  if(app.indexOf('carnetgourmand://')===0){
+    var link='carnetgourmand://?handoff_code='+code;
+    var b=document.getElementById('b');b.href=link;b.style.display='inline-block';setTimeout(function(){location.href=link},300);
   }
-  if(!sid||!nonce){done(null);return;}
-  fetch(location.pathname.replace(/return$/,'handoff'),{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({nonce:nonce,session_id:sid})}).then(function(r){return r.ok?r.json():{}}).then(function(d){done(d.code||null)}).catch(function(){done(null)});
 })();
 </script></body></html>

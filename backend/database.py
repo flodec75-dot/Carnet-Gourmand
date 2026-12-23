@@ -16,12 +16,12 @@ db = client[os.environ["DB_NAME"]]
 INDEXES: dict[str, list[IndexModel]] = {
     "users": [
         IndexModel([("user_id", ASCENDING)], name="user_id", unique=True),
-        IndexModel([("external_id", ASCENDING)], name="external_id", sparse=True),
     ],
     "shopping": [IndexModel([("user_id", ASCENDING), ("created_at", ASCENDING)], name="user_created")],
     "meal_plan": [IndexModel([("user_id", ASCENDING), ("date", ASCENDING)], name="user_date")],
     "auth_handoffs": [
         IndexModel([("nonce", ASCENDING)], name="nonce", unique=True),
+        IndexModel([("state", ASCENDING)], name="state", sparse=True),
         IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0),
     ],
     "rate_limits": [IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0)],

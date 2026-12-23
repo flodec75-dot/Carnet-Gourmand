@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
@@ -92,12 +92,6 @@ export default function Login() {
               <Feather name="mail" size={18} color={colors.onSurfaceInverse} />
               <Text style={styles.altText}>E-mail</Text>
             </Pressable>
-            {Platform.OS !== "web" && (
-              <Pressable testID="login-phone-button" onPress={() => router.push("/login-phone")} style={({ pressed }) => [styles.alt, pressed && { opacity: 0.85 }]}>
-                <Feather name="smartphone" size={18} color={colors.onSurfaceInverse} />
-                <Text style={styles.altText}>Téléphone</Text>
-              </Pressable>
-            )}
           </View>
           </>
           )}

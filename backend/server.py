@@ -12,9 +12,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from fastapi import APIRouter, FastAPI  # noqa: E402
 from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 
-from clerk_auth import clerk_router  # noqa: E402
 from database import client, ensure_indexes  # noqa: E402
-from routes import auth, google_handoff, imports, photos, plan, recipes, shopping  # noqa: E402
+from routes import auth, google, imports, photos, plan, recipes, shopping  # noqa: E402
 from services.subscription import revenuecat_key  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -29,10 +28,9 @@ async def health():
 
 
 api = APIRouter(prefix="/api")
-for module in (auth, google_handoff, imports, recipes, photos, shopping, plan):
+for module in (auth, google, imports, recipes, photos, shopping, plan):
     api.include_router(module.router)
 app.include_router(api)
-app.include_router(clerk_router)  # /api/clerk/config et /api/__clerk/*
 
 # Aucun cookie n'est utilisé : un autre site ne peut pas agir au nom de l'utilisateur connecté.
 app.add_middleware(

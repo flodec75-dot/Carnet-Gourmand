@@ -1,0 +1,8 @@
+# Ne jamais mettre de clés ni de données personnelles dans le serveur construit.
+.env
+*.env
+donnees/
+tests/
+__pycache__/
+*.pyc
+pytest.ini

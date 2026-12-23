@@ -86,3 +86,6 @@ android-sdk/
 credentials.json
 *.key
 .credentials
+
+# Données des utilisateurs : exports et sauvegardes, à ne jamais publier
+donnees/

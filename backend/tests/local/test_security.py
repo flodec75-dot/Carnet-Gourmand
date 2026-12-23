@@ -6,11 +6,9 @@ import httpx
 import pytest
 
 import config
-from routes import google_handoff
 from services import safe_fetch, subscription
 
 TEXT = {"text": "Crêpes : 4 oeufs, 250 g de farine, mélanger puis cuire."}
-NONCE = "ab" * 24
 
 
 @pytest.fixture(autouse=True)
@@ -22,48 +20,6 @@ def set_pro(monkeypatch, value):
     async def fake(_):
         return value
     monkeypatch.setattr(subscription, "is_pro", fake)
-
-
-# ---- 1. Hand-off
-def fake_session(monkeypatch):
-    async def fake(_):
-        return {"session_token": "new", "user": {"user_id": "u1"}}
-    monkeypatch.setattr(google_handoff, "sign_in_with_google", fake)
-
-
-def test_claim_needs_the_code(run, db, ai, monkeypatch):
-    fake_session(monkeypatch)
-
-    async def s(c):
-        code = (await c.post("/api/auth/handoff", json={"nonce": NONCE, "session_id": "sid"})).json()["code"]
-        wrong = "000000" if code != "000000" else "111111"
-        assert (await c.post("/api/auth/handoff/claim", json={"nonce": NONCE})).status_code == 400
-        assert (await c.post("/api/auth/handoff/claim", json={"nonce": NONCE, "code": wrong})).status_code == 400
-        ok = await c.post("/api/auth/handoff/claim", json={"nonce": NONCE, "code": code})
-        assert ok.status_code == 200 and ok.json()["session_token"] == "new"
-        assert (await c.post("/api/auth/handoff/claim", json={"nonce": NONCE, "code": code})).status_code == 404
-    run(s)
-
-
-def test_code_cannot_be_guessed(run, db, ai, monkeypatch):
-    fake_session(monkeypatch)
-
-    async def s(c):
-        code = (await c.post("/api/auth/handoff", json={"nonce": NONCE, "session_id": "sid"})).json()["code"]
-        for _ in range(5):
-            assert (await c.post("/api/auth/handoff/claim", json={"nonce": NONCE, "code": "x"})).status_code == 400
-        assert (await c.post("/api/auth/handoff/claim", json={"nonce": NONCE, "code": code})).status_code == 404
-    run(s)
-
-
-def test_code_not_given_to_another_session(run):
-    async def s(c):
-        first = await c.post("/api/auth/handoff", json={"nonce": NONCE, "session_id": "sid"})
-        again = await c.post("/api/auth/handoff", json={"nonce": NONCE, "session_id": "sid"})
-        other = await c.post("/api/auth/handoff", json={"nonce": NONCE, "session_id": "other"})
-        assert first.json() == again.json()
-        assert other.status_code == 409 and "code" not in other.json()
-    run(s)
 
 
 # ---- 2. Pro limits
@@ -136,6 +92,25 @@ def test_ai_is_limited_for_pro(run, db, ai, monkeypatch):
     async def s(c):
         codes = [(await c.post("/api/import/text", json=TEXT)).status_code for _ in range(3)]
         assert codes == [200, 200, 429]
+    run(s)
+
+
+def test_address_cannot_be_faked(run):
+    async def s(c):
+        # Cloud Run ajoute la vraie adresse à la fin ; le début est inventé par l'appelant.
+        body = {"name": "x", "email": "invalide", "password": "motdepasse"}
+        codes = [(await c.post("/api/auth/register", json=body, headers={"X-Forwarded-For": f"1.1.1.{i}, 9.9.9.9", "cf-connecting-ip": f"2.2.2.{i}"})).status_code
+                 for i in range(31)]
+        assert codes == [400] * 30 + [429]
+    run(s)
+
+
+def test_long_password(run):
+    async def s(c):
+        body = {"name": "x", "email": "long@b.fr", "password": "é" * 60}
+        assert (await c.post("/api/auth/register", json=body)).status_code == 200
+        assert (await c.post("/api/auth/login", json=body)).status_code == 200
+        assert (await c.post("/api/auth/login", json={**body, "password": "a" * 60})).status_code == 401
     run(s)
 
 

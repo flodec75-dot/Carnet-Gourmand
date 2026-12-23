@@ -1,4 +1,4 @@
-# Email/password auth + Clerk phone exchange tests (iteration 16)
+# Email/password auth tests (iteration 16)
 import os
 import uuid
 import pytest
@@ -99,24 +99,8 @@ class TestLogin:
     def test_login_google_user(self):
         r = requests.post(f"{BASE_URL}/api/auth/login", json={"email": "test.user@example.com", "password": "whatever1"})
         assert r.status_code == 401
-        assert r.json()["detail"] == "Ce compte utilise la connexion Google ou téléphone."
+        assert r.json()["detail"] == "Ce compte utilise la connexion Google."
 
     def test_google_session_still_works(self):
         r = requests.get(f"{BASE_URL}/api/auth/me", headers={"Authorization": f"Bearer {GOOGLE_TOKEN}"})
         assert r.status_code == 200 and r.json()["user_id"] == "user_test01"
-
-
-# Clerk phone exchange
-class TestClerk:
-    def test_clerk_invalid_bearer_401(self):
-        r = requests.post(f"{BASE_URL}/api/auth/clerk", headers={"Authorization": "Bearer invalid.jwt.token"})
-        assert r.status_code == 401
-
-    def test_clerk_no_bearer_401(self):
-        r = requests.post(f"{BASE_URL}/api/auth/clerk")
-        assert r.status_code == 401
-
-    def test_clerk_config_enabled(self):
-        r = requests.get(f"{BASE_URL}/api/clerk/config")
-        assert r.status_code == 200
-        assert r.json().get("enabled") is True

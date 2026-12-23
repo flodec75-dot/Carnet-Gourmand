@@ -20,7 +20,8 @@ import pytest
 from mongomock_motor import AsyncMongoMockClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-os.environ.update(MONGO_URL="mongodb://localhost", DB_NAME="tests_locaux", EMERGENT_LLM_KEY="x", EMERGENT_STORAGE_KEY="x")
+os.environ.update(MONGO_URL="mongodb://localhost", DB_NAME="tests_locaux", GEMINI_API_KEY="cle-ia", R2_BUCKET="photos",
+                  PUBLIC_URL="https://serveur.test/", GOOGLE_CLIENT_ID="app-google", GOOGLE_CLIENT_SECRET="secret-google")
 os.environ.pop("REVENUECAT_SECRET_KEY", None)
 
 
@@ -29,35 +30,15 @@ class FakeAI:
     reply: object = None
     messages: list = []
 
-    def __init__(self, **_):
-        pass
 
-    def with_model(self, *_):
-        return self
-
-    async def send_message(self, message):
-        FakeAI.messages.append(message)
-        await asyncio.sleep(0)
-        if isinstance(FakeAI.reply, Exception):
-            raise FakeAI.reply
-        return json.dumps(FakeAI.reply)
+async def fake_ask_model(text, images_b64):
+    FakeAI.messages.append(types.SimpleNamespace(text=text, images=images_b64))
+    await asyncio.sleep(0)
+    if isinstance(FakeAI.reply, Exception):
+        raise FakeAI.reply
+    return json.dumps(FakeAI.reply)
 
 
-class UserMessage:
-    def __init__(self, text, file_contents=None):
-        self.text, self.file_contents = text, file_contents or []
-
-
-class ImageContent:
-    def __init__(self, image_base64):
-        self.image_base64 = image_base64
-
-
-chat = types.ModuleType("emergentintegrations.llm.chat")
-chat.LlmChat, chat.UserMessage, chat.ImageContent = FakeAI, UserMessage, ImageContent
-for name in ("emergentintegrations", "emergentintegrations.llm"):
-    sys.modules[name] = types.ModuleType(name)
-sys.modules["emergentintegrations.llm.chat"] = chat
 try:
     import pillow_heif  # noqa: F401
 except ImportError:
@@ -67,9 +48,11 @@ except ImportError:
 mongo = AsyncMongoMockClient()
 motor.motor_asyncio.AsyncIOMotorClient = lambda *_a, **_k: mongo
 
-import requests  # noqa: E402
-
 import server  # noqa: E402
+from services import ai as ai_service, storage  # noqa: E402
+
+real_ask_model = ai_service.ask_model
+ai_service.ask_model = fake_ask_model
 
 RECIPE = {
     "is_recipe": True, "title": "Crêpes", "description": "Faciles.", "servings": 4, "prep_time": 10, "cook_time": 20,
@@ -89,29 +72,24 @@ def db():
     return mongo[os.environ["DB_NAME"]]
 
 
+class FakeR2:
+    """Faux stockage de photos : dictionnaire chemin -> contenu."""
+
+    def __init__(self):
+        self.files: dict = {}
+
+    def put_object(self, Bucket, Key, Body, ContentType):
+        self.files[Key] = Body
+
+    def get_object(self, Bucket, Key):
+        return {"Body": io.BytesIO(self.files[Key]), "ContentType": "image/jpeg"}
+
+
 @pytest.fixture
 def stored(monkeypatch):
-    """Faux stockage de photos : dictionnaire chemin -> contenu."""
-    files: dict = {}
-
-    class Reply:
-        def __init__(self, content=b"", path=""):
-            self.content, self._path, self.headers = content, path, {"Content-Type": "image/jpeg"}
-
-        def raise_for_status(self):
-            pass
-
-        def json(self):
-            return {"path": self._path, "size": len(files.get(self._path, b""))}
-
-    def put(url, data=None, **_):
-        path = url.split("/objects/", 1)[1]
-        files[path] = data
-        return Reply(path=path)
-
-    monkeypatch.setattr(requests, "put", put)
-    monkeypatch.setattr(requests, "get", lambda url, **_: Reply(files[url.split("/objects/", 1)[1]]))
-    return files
+    fake = FakeR2()
+    monkeypatch.setattr(storage, "r2", lambda: fake)
+    return fake.files
 
 
 @pytest.fixture

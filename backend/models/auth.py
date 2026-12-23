@@ -1,12 +1,6 @@
 """Données reçues par les routes de connexion."""
 
-from typing import Optional
-
 from pydantic import BaseModel, Field
-
-
-class SessionIn(BaseModel):
-    session_id: str
 
 
 class RegisterIn(BaseModel):
@@ -20,7 +14,6 @@ class LoginIn(BaseModel):
     password: str = Field(..., max_length=200)
 
 
-class HandoffIn(BaseModel):
+class GoogleClaimIn(BaseModel):
     nonce: str
-    session_id: Optional[str] = None
-    code: Optional[str] = Field(None, max_length=20)
+    code: str = Field(..., max_length=20)
