@@ -49,7 +49,7 @@ export default function Library() {
           style={({ pressed }) => [pressed && { opacity: 0.8 }]}
         >
           <View>
-            <Image source={recipeImageSource(item.image_url)} style={styles.cardImage} contentFit="cover" transition={300} />
+            <Image source={recipeImageSource(item.image_url, item.category)} style={styles.cardImage} contentFit="cover" transition={300} />
             {item.favorite && (
               <View style={styles.favBadge}>
                 <Feather name="heart" size={14} color={colors.onBrandPrimary} />

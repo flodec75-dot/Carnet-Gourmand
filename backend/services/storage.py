@@ -30,3 +30,7 @@ def put_object(path: str, data: bytes, content_type: str) -> None:
 def get_object(path: str) -> tuple[bytes, str]:
     obj = r2().get_object(Bucket=os.environ["R2_BUCKET"], Key=path)
     return obj["Body"].read(), obj.get("ContentType") or "application/octet-stream"
+
+
+def delete_object(path: str) -> None:
+    r2().delete_object(Bucket=os.environ["R2_BUCKET"], Key=path)

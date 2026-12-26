@@ -49,7 +49,7 @@ export function RecipePicker({ visible, busy, onClose, onPick }: Props) {
               ListEmptyComponent={<Text style={[styles.muted, { padding: spacing.lg }]}>Aucune recette.</Text>}
               renderItem={({ item }) => (
                 <Pressable testID={`plan-picker-item-${item.recipe_id}`} onPress={() => onPick(item)} style={styles.pickRow}>
-                  <Image source={recipeImageSource(item.image_url)} style={styles.thumb} contentFit="cover" />
+                  <Image source={recipeImageSource(item.image_url, item.category)} style={styles.thumb} contentFit="cover" />
                   <Text style={styles.entryTitle} numberOfLines={2}>
                     {item.title}
                   </Text>

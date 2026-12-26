@@ -28,13 +28,13 @@ async def list_plan(request: Request, start: str, days: int = 7):
     ).sort("created_at", 1).to_list(500)
     # Keep title/photo in sync with the recipe.
     ids = list({d["recipe_id"] for d in docs})
-    recipes = {r["recipe_id"]: r async for r in db.recipes.find({"recipe_id": {"$in": ids}, "user_id": user["user_id"]}, {"_id": 0, "recipe_id": 1, "title": 1, "image_url": 1})}
+    recipes = {r["recipe_id"]: r async for r in db.recipes.find({"recipe_id": {"$in": ids}, "user_id": user["user_id"]}, {"_id": 0, "recipe_id": 1, "title": 1, "image_url": 1, "category": 1})}
     out = []
     for d in docs:
         r = recipes.get(d["recipe_id"])
         if not r:
             continue
-        d["recipe_title"], d["image_url"] = r["title"], r.get("image_url")
+        d["recipe_title"], d["image_url"], d["category"] = r["title"], r.get("image_url"), r.get("category")
         out.append(PlanEntry(**d).model_dump())
     return out
 
@@ -52,6 +52,7 @@ async def add_plan(body: PlanIn, request: Request):
     entry = PlanEntry(
         entry_id=f"pln_{uuid.uuid4().hex[:12]}", user_id=user["user_id"], date=body.date, meal=body.meal,
         recipe_id=recipe["recipe_id"], recipe_title=recipe["title"], image_url=recipe.get("image_url"),
+        category=recipe.get("category"),
         created_at=datetime.now(timezone.utc).isoformat(),
     )
     await db.meal_plan.insert_one(entry.model_dump())

@@ -2,7 +2,7 @@
 
 import { Platform } from "react-native";
 
-import { PLACEHOLDER_IMAGE } from "@/src/constants";
+import { CATEGORY_IMAGES, PLACEHOLDER_IMAGE } from "@/src/constants";
 import { uploadForm, LocalFile } from "@/src/utils/upload";
 import type { Recipe } from "./types";
 
@@ -74,8 +74,8 @@ export function uploadRecipePhoto(recipeId: string, photo: Photo): Promise<Recip
 }
 
 /** Image source for a recipe: stored photos need auth (header on native, ?auth= on web). */
-export function recipeImageSource(url: string | null | undefined) {
-  if (!url) return { uri: PLACEHOLDER_IMAGE };
+export function recipeImageSource(url: string | null | undefined, category?: string | null) {
+  if (!url) return { uri: CATEGORY_IMAGES[category ?? ""] ?? PLACEHOLDER_IMAGE };
   if (!url.startsWith("/api/")) return { uri: url };
   if (Platform.OS === "web") return { uri: `${BASE_URL}${url}?auth=${encodeURIComponent(token ?? "")}` };
   return { uri: `${BASE_URL}${url}`, headers: { Authorization: `Bearer ${token ?? ""}` } };

@@ -24,7 +24,7 @@ export function RecipeHero({ recipe, onBack, onShare, onPhoto, onEdit, onToggleF
   const styles = useStyles();
   return (
     <View style={styles.hero}>
-      <Image source={recipeImageSource(recipe.image_url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
+      <Image source={recipeImageSource(recipe.image_url, recipe.category)} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
       <LinearGradient
         colors={["rgba(28,27,26,0.35)", "transparent", colors.surfaceInverse]}
         locations={[0, 0.35, 1]}

@@ -6,7 +6,7 @@ photo, les ranger et les cuisiner pas à pas.
 - **Application** : Expo / React Native, TypeScript — dossier `frontend/`
 - **Serveur** : FastAPI, Python, base MongoDB — dossier `backend/`
 - **Services externes** : Google Cloud Run (serveur), MongoDB Atlas (données), Cloudflare R2 (photos), Google Gemini (IA),
-  connexion Google, RevenueCat (abonnement), Expo EAS (création de l'app)
+  connexion Google, Expo EAS (création de l'app)
 
 ## Où trouver quoi
 
@@ -38,6 +38,12 @@ fichier est concerné : `services/ai.py` (IA), `services/storage.py` (photos), `
 | `src/constants.ts` | Valeurs partagées |
 | `src/theme.ts`, `src/fonts.ts` | Couleurs, polices, espacements |
 
+## Abonnement Pro
+
+Il est coupé : toutes les fonctions sont ouvertes à tous. Pour le remettre, passez `SUBSCRIPTIONS_ENABLED` à vrai dans
+`backend/config.py` **et** `frontend/src/constants.ts`, puis renseignez les clés RevenueCat. Il reste seulement un
+garde-fou contre les abus : 10 imports par minute et 100 par jour et par personne (`backend/config.py`).
+
 ## Réglages du serveur
 
 Les noms sont dans `backend/env.example`. Sur votre ordinateur, copiez ce fichier sous le nom `backend/.env` ; sur
@@ -50,7 +56,8 @@ Cloud Run, saisissez-les dans « Variables et secrets ». **Ne mettez jamais ces
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Connexion Google |
 | `GEMINI_API_KEY` | Extraction par l'IA (modèle : `GEMINI_MODEL`, facultatif) |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Photos et sauvegardes |
-| `REVENUECAT_SECRET_KEY` | Vérification de l'abonnement Pro. Sans elle, le serveur n'applique pas les limites Pro |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | Facultatif : e-mails « mot de passe oublié » (ex. Gmail avec un mot de passe d'application) |
+| `REVENUECAT_SECRET_KEY` | Inutile tant que l'abonnement est coupé |
 
 ## Installer le serveur sur Cloud Run
 
@@ -66,8 +73,8 @@ Cloud Run, saisissez-les dans « Variables et secrets ». **Ne mettez jamais ces
 
 ## Créer l'application avec Expo EAS
 
-Dans `frontend/`, créez la variable `EXPO_PUBLIC_BACKEND_URL` (même valeur que `PUBLIC_URL`) et les clés publiques
-`EXPO_PUBLIC_REVENUECAT_…` dans les environnements EAS `preview` et `production`, puis :
+Dans `frontend/`, créez la variable `EXPO_PUBLIC_BACKEND_URL` (même valeur que `PUBLIC_URL`) dans les
+environnements EAS `preview` et `production`, puis :
 
 ```bash
 npx eas-cli build --profile preview --platform android

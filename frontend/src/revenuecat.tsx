@@ -4,13 +4,15 @@ import Purchases, { LOG_LEVEL } from "react-native-purchases";
 import type { CustomerInfo, PurchasesPackage } from "react-native-purchases";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { SUBSCRIPTIONS_ENABLED } from "@/src/constants";
+
 const TEST_KEY = process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY;
 const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY;
 const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
 
 export const REVENUECAT_ENTITLEMENT_IDENTIFIER = "pro";
 
-export const rcEnabled = Platform.OS !== "web" || __DEV__; // web preview uses the Test Store
+export const rcEnabled = SUBSCRIPTIONS_ENABLED && (Platform.OS !== "web" || __DEV__); // web preview uses the Test Store
 export const isTestStore = Platform.OS === "web" || __DEV__;
 
 function getRevenueCatApiKey() {
@@ -129,7 +131,8 @@ function useSubscriptionContext(userId: string | null) {
   });
 
   const info = customerInfoQuery.data;
-  const isSubscribed = info?.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER] !== undefined;
+  // Abonnement coupé : tout le monde a accès à tout.
+  const isSubscribed = !SUBSCRIPTIONS_ENABLED || info?.entitlements.active?.[REVENUECAT_ENTITLEMENT_IDENTIFIER] !== undefined;
   const identityReady = !!userId && boundUserId === userId;
   // True until we know the signed-in user's real status (avoids a "free" flash for Pro users).
   const statusLoading = rcEnabled && !!userId && (!identityReady || customerInfoQuery.isPending) && !identityError;

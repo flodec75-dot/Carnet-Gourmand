@@ -8,7 +8,8 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { Recipe, api } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { fonts, radius, spacing } from "@/src/fonts";
-import { FREE_AI_IMPORTS } from "@/src/constants";
+import { DeleteAccount } from "@/src/components/delete-account";
+import { FREE_AI_IMPORTS, SUBSCRIPTIONS_ENABLED } from "@/src/constants";
 import { useSubscription } from "@/src/revenuecat";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -61,23 +62,27 @@ export default function Profile() {
         </View>
       </View>
 
-      <Pressable testID="profile-subscription-card" onPress={() => router.push("/paywall")} style={styles.subCard}>
-        <Feather name={sub.isSubscribed ? "award" : "zap"} size={20} color={colors.brandPrimary} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.subTitle} testID="profile-plan">{sub.statusLoading ? "Abonnement…" : sub.isSubscribed ? "Carnet Gourmand Pro" : "Formule gratuite"}</Text>
-          <Text style={styles.email}>
-            {sub.isSubscribed
-              ? "Imports illimités"
-              : `${Math.min(usage?.ai_imports ?? 0, FREE_AI_IMPORTS)} / ${FREE_AI_IMPORTS} imports gratuits utilisés`}
-          </Text>
-        </View>
-        <Text style={styles.subLink}>{sub.isSubscribed ? "Gérer" : "Passer à Pro"}</Text>
-      </Pressable>
+      {SUBSCRIPTIONS_ENABLED && (
+        <Pressable testID="profile-subscription-card" onPress={() => router.push("/paywall")} style={styles.subCard}>
+          <Feather name={sub.isSubscribed ? "award" : "zap"} size={20} color={colors.brandPrimary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.subTitle} testID="profile-plan">{sub.statusLoading ? "Abonnement…" : sub.isSubscribed ? "Carnet Gourmand Pro" : "Formule gratuite"}</Text>
+            <Text style={styles.email}>
+              {sub.isSubscribed
+                ? "Imports illimités"
+                : `${Math.min(usage?.ai_imports ?? 0, FREE_AI_IMPORTS)} / ${FREE_AI_IMPORTS} imports gratuits utilisés`}
+            </Text>
+          </View>
+          <Text style={styles.subLink}>{sub.isSubscribed ? "Gérer" : "Passer à Pro"}</Text>
+        </Pressable>
+      )}
 
       <Pressable testID="profile-logout-button" onPress={logout} style={({ pressed }) => [styles.logout, pressed && { opacity: 0.7 }]}>
         <Feather name="log-out" size={18} color={colors.error} />
         <Text style={styles.logoutText}>Se déconnecter</Text>
       </Pressable>
+
+      <DeleteAccount onDeleted={logout} />
     </ScrollView>
   );
 }

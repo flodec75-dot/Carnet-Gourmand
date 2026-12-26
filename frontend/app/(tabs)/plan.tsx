@@ -136,7 +136,7 @@ export default function PlanScreen() {
                         {list.map((e) => (
                           <View key={e.entry_id} style={styles.entry} testID={`plan-entry-${e.entry_id}`}>
                             <Pressable style={styles.entryMain} onPress={() => router.push(`/recipe/${e.recipe_id}`)}>
-                              <Image source={recipeImageSource(e.image_url)} style={styles.thumb} contentFit="cover" />
+                              <Image source={recipeImageSource(e.image_url, e.category)} style={styles.thumb} contentFit="cover" />
                               <Text style={styles.entryTitle} numberOfLines={2}>
                                 {e.recipe_title}
                               </Text>

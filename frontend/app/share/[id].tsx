@@ -86,7 +86,7 @@ export default function ShareRecipe() {
 
       <ScrollView contentContainerStyle={styles.scroll}>
         <View ref={cardRef} collapsable={false} style={styles.card} testID="share-card">
-          <Image source={recipeImageSource(recipe.image_url)} style={styles.cardImage} contentFit="cover" />
+          <Image source={recipeImageSource(recipe.image_url, recipe.category)} style={styles.cardImage} contentFit="cover" />
           <View style={styles.cardBody}>
             <Text style={styles.cardCat}>{recipe.category.toUpperCase()}</Text>
             <Text style={styles.cardTitle}>{recipe.title}</Text>

@@ -13,8 +13,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(level
 CATEGORIES = ["Apéritif", "Entrée", "Plat", "Dessert", "Boisson", "Petit-déjeuner", "Autre"]
 MEALS = ("midi", "soir")
 
-# Formule gratuite et garde-fous sur le coût de l'IA (valables pour toutes les formules)
+# Abonnement Pro. False : tout est ouvert à tous. Même réglage dans frontend/src/constants.ts
+SUBSCRIPTIONS_ENABLED = False
 FREE_AI_IMPORTS = 5  # même valeur que FREE_AI_IMPORTS dans frontend/src/constants.ts
+
+# Garde-fous contre les abus, car chaque import a un coût (valables pour tout le monde)
 AI_IMPORTS_PER_MINUTE = 10
 AI_IMPORTS_PER_DAY = 100
 

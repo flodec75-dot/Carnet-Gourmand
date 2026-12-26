@@ -1,26 +1,21 @@
-"""Connexion par e-mail, utilisateur courant et déconnexion. Pour Google, voir google.py."""
+"""Connexion par e-mail, utilisateur courant et déconnexion. Voir aussi google.py et account.py."""
 
 import asyncio
 import re
 import uuid
 from datetime import datetime, timezone
 
-import bcrypt
 from fastapi import APIRouter, HTTPException, Request
 
 from database import db
 from models.auth import LoginIn, RegisterIn
+from services.passwords import check_password, hash_password
 from services.rate_limit import client_ip, rate_limit
 from services.sessions import current_user, new_session, public_user
 
 router = APIRouter(prefix="/auth")
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
-
-def password_bytes(password: str) -> bytes:
-    """bcrypt ne tient compte que des 72 premiers octets et refuse un texte plus long."""
-    return password.encode()[:72]
 
 
 @router.post("/register")
@@ -31,7 +26,7 @@ async def auth_register(body: RegisterIn, request: Request):
         raise HTTPException(400, "Adresse e-mail invalide.")
     if await db.users.find_one({"email": email}, {"_id": 0, "user_id": 1}):
         raise HTTPException(409, "Un compte existe déjà avec cet e-mail. Connectez-vous (ou utilisez Google).")
-    pw_hash = await asyncio.to_thread(lambda: bcrypt.hashpw(password_bytes(body.password), bcrypt.gensalt()).decode())
+    pw_hash = await asyncio.to_thread(hash_password, body.password)
     user = {
         "user_id": f"user_{uuid.uuid4().hex[:12]}", "email": email, "name": body.name.strip(), "picture": None,
         "auth_provider": "password", "password_hash": pw_hash, "created_at": datetime.now(timezone.utc).isoformat(),
@@ -51,7 +46,7 @@ async def auth_login(body: LoginIn, request: Request):
     user = await db.users.find_one({"email": email}, {"_id": 0})
     ok = False
     if user and user.get("password_hash"):
-        ok = await asyncio.to_thread(lambda: bcrypt.checkpw(password_bytes(body.password), user["password_hash"].encode()))
+        ok = await asyncio.to_thread(check_password, body.password, user["password_hash"])
     if not ok:
         if user and not user.get("password_hash"):
             raise HTTPException(401, "Ce compte utilise la connexion Google.")

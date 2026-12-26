@@ -13,7 +13,7 @@ from fastapi import APIRouter, FastAPI  # noqa: E402
 from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 
 from database import client, ensure_indexes  # noqa: E402
-from routes import auth, google, imports, photos, plan, recipes, shopping  # noqa: E402
+from routes import account, auth, google, imports, photos, plan, recipes, shopping  # noqa: E402
 from services.subscription import revenuecat_key  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ async def health():
 
 
 api = APIRouter(prefix="/api")
-for module in (auth, google, imports, recipes, photos, shopping, plan):
+for module in (auth, account, google, imports, recipes, photos, shopping, plan):
     api.include_router(module.router)
 app.include_router(api)
 

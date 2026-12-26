@@ -14,6 +14,16 @@ class LoginIn(BaseModel):
     password: str = Field(..., max_length=200)
 
 
+class ForgotIn(BaseModel):
+    email: str = Field(..., max_length=200)
+
+
+class ResetIn(BaseModel):
+    email: str = Field(..., max_length=200)
+    code: str = Field(..., max_length=20)
+    password: str = Field(..., min_length=8, max_length=200)
+
+
 class GoogleClaimIn(BaseModel):
     nonce: str
     code: str = Field(..., max_length=20)

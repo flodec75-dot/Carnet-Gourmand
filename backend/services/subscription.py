@@ -41,6 +41,8 @@ def entitlement_active(payload: dict) -> bool:
 
 async def is_pro(user_id: str) -> Optional[bool]:
     """True/False from RevenueCat, or None when it cannot be known (no key set, or RevenueCat is down)."""
+    if not config.SUBSCRIPTIONS_ENABLED:
+        return True
     key = revenuecat_key()
     if not key:
         return None

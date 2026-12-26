@@ -84,6 +84,9 @@ class FakeR2:
     def get_object(self, Bucket, Key):
         return {"Body": io.BytesIO(self.files[Key]), "ContentType": "image/jpeg"}
 
+    def delete_object(self, Bucket, Key):
+        self.files.pop(Key, None)
+
 
 @pytest.fixture
 def stored(monkeypatch):

@@ -13,6 +13,7 @@ class PlanEntry(BaseModel):
     recipe_id: str
     recipe_title: str
     image_url: Optional[str] = None
+    category: Optional[str] = None
     created_at: str
 
 
