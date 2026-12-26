@@ -8,11 +8,11 @@ from config import MAX_PHOTOS
 
 
 class UrlIn(BaseModel):
-    url: str
+    url: str = Field(..., max_length=2000)
 
 
 class TextIn(BaseModel):
-    text: str
+    text: str = Field(..., max_length=200_000)
 
 
 class ImageB64In(BaseModel):

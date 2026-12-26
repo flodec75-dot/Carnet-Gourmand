@@ -1,8 +1,8 @@
 """Recettes : données enregistrées et données reçues."""
 
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 
 class Ingredient(BaseModel):
@@ -48,6 +48,20 @@ class Recipe(BaseModel):
         return self
 
 
+ShortText = Annotated[str, StringConstraints(max_length=300)]
+StepText = Annotated[str, StringConstraints(max_length=5000)]
+
+
+class IngredientIn(Ingredient):
+    unit: ShortText = ""
+    name: ShortText
+
+
+class SectionIn(Section):
+    ingredients: List[IngredientIn] = Field([], max_length=200)
+    steps: List[StepText] = Field([], max_length=200)
+
+
 class RecipeUpdate(BaseModel):
     title: Optional[str] = Field(None, max_length=200)
     notes: Optional[str] = Field(None, max_length=5000)
@@ -57,6 +71,6 @@ class RecipeUpdate(BaseModel):
     servings: Optional[int] = Field(None, ge=1, le=100)
     prep_time: Optional[int] = Field(None, ge=0, le=10000)
     cook_time: Optional[int] = Field(None, ge=0, le=10000)
-    sections: Optional[List[Section]] = Field(None, max_length=20)
-    ingredients: Optional[List[Ingredient]] = None
-    steps: Optional[List[str]] = None
+    sections: Optional[List[SectionIn]] = Field(None, max_length=20)
+    ingredients: Optional[List[IngredientIn]] = Field(None, max_length=1000)
+    steps: Optional[List[StepText]] = Field(None, max_length=1000)

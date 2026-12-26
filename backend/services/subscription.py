@@ -70,6 +70,7 @@ async def ai_import_slot(user: dict):
     uid = user["user_id"]
     await rate_limit(f"ai:min:{uid}", config.AI_IMPORTS_PER_MINUTE, 60, "Trop d'imports à la suite. Patientez une minute.")
     await rate_limit(f"ai:day:{uid}", config.AI_IMPORTS_PER_DAY, 86400, "Limite d'imports du jour atteinte. Réessayez demain.")
+    await rate_limit("ai:day:total", config.AI_IMPORTS_PER_DAY_TOTAL, 86400, "L'import est très demandé aujourd'hui. Réessayez demain.")
     query: dict = {"user_id": uid}
     if await is_pro(uid) is False:
         query["$or"] = [{"ai_imports": {"$lt": config.FREE_AI_IMPORTS}}, {"ai_imports": {"$exists": False}}]

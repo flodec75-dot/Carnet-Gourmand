@@ -42,7 +42,7 @@ fichier est concerné : `services/ai.py` (IA), `services/storage.py` (photos), `
 
 Il est coupé : toutes les fonctions sont ouvertes à tous. Pour le remettre, passez `SUBSCRIPTIONS_ENABLED` à vrai dans
 `backend/config.py` **et** `frontend/src/constants.ts`, puis renseignez les clés RevenueCat. Il reste seulement un
-garde-fou contre les abus : 10 imports par minute et 100 par jour et par personne (`backend/config.py`).
+garde-fou contre les abus : 10 imports par minute et 100 par jour et par personne, 1000 par jour au total (`backend/config.py`).
 
 ## Réglages du serveur
 

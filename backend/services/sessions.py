@@ -1,5 +1,6 @@
 """Sessions : création du jeton et identification de l'utilisateur."""
 
+import hashlib
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -9,11 +10,16 @@ from fastapi import HTTPException, Request
 from database import db
 
 
+def token_hash(token: str) -> str:
+    """Seule l'empreinte du jeton est enregistrée : une copie de la base ne permet pas de se connecter."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 async def new_session(user_id: str) -> str:
     token = f"sess_{uuid.uuid4().hex}{uuid.uuid4().hex}"
     now = datetime.now(timezone.utc)
     await db.user_sessions.insert_one(
-        {"session_token": token, "user_id": user_id, "expires_at": now + timedelta(days=30), "created_at": now}
+        {"session_token": token_hash(token), "user_id": user_id, "expires_at": now + timedelta(days=30), "created_at": now}
     )
     return token
 
@@ -31,7 +37,7 @@ async def current_user(request: Request, token_override: Optional[str] = None) -
             token = auth[7:]
     if not token:
         raise HTTPException(401, "Non authentifié")
-    sess = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+    sess = await db.user_sessions.find_one({"session_token": token_hash(token)}, {"_id": 0})
     if not sess:
         raise HTTPException(401, "Session invalide")
     expires_at = sess["expires_at"]

@@ -49,7 +49,7 @@ mongo = AsyncMongoMockClient()
 motor.motor_asyncio.AsyncIOMotorClient = lambda *_a, **_k: mongo
 
 import server  # noqa: E402
-from services import ai as ai_service, storage  # noqa: E402
+from services import ai as ai_service, sessions, storage  # noqa: E402
 
 real_ask_model = ai_service.ask_model
 ai_service.ask_model = fake_ask_model
@@ -105,7 +105,7 @@ def run(db):
             end = datetime.now(timezone.utc) + timedelta(days=1)
             for uid, token in (("u1", "tok"), ("u2", "tok2")):
                 await db.users.insert_one({"user_id": uid, "email": f"{uid}@b.fr", "name": uid})
-                await db.user_sessions.insert_one({"session_token": token, "user_id": uid, "expires_at": end})
+                await db.user_sessions.insert_one({"session_token": sessions.token_hash(token), "user_id": uid, "expires_at": end})
             transport = httpx.ASGITransport(app=server.app)
             async with httpx.AsyncClient(transport=transport, base_url="http://test", headers={"Authorization": "Bearer tok"}) as c:
                 await scenario(c)

@@ -20,6 +20,10 @@ FREE_AI_IMPORTS = 5  # même valeur que FREE_AI_IMPORTS dans frontend/src/consta
 # Garde-fous contre les abus, car chaque import a un coût (valables pour tout le monde)
 AI_IMPORTS_PER_MINUTE = 10
 AI_IMPORTS_PER_DAY = 100
+AI_IMPORTS_PER_DAY_TOTAL = 1000  # toute l'app réunie : borne la dépense même si quelqu'un crée plusieurs comptes
+PHOTOS_PER_DAY = 200  # photos de recettes envoyées, par personne
+RECIPES_PER_DAY = 300  # recettes créées à la main, par personne
 
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
+MAX_IMAGE_PIXELS = 50_000_000  # une petite image piégée peut occuper énormément de mémoire une fois ouverte
 MAX_PHOTOS = 8  # par import ; même valeur dans frontend/src/constants.ts

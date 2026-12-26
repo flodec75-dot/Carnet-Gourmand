@@ -7,10 +7,11 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request
 
-from config import CATEGORIES
+from config import CATEGORIES, RECIPES_PER_DAY
 from database import db
 from models.recipe import Recipe, RecipeUpdate
 from services.photos import discard_photo
+from services.rate_limit import rate_limit
 from services.recipes import apply_content_changes, clean_changes, get_owned
 from services.sessions import current_user
 
@@ -48,6 +49,7 @@ async def create_recipe(body: RecipeUpdate, request: Request):
     data = clean_changes({k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None})
     if not data.get("title"):
         raise HTTPException(400, "Le titre est obligatoire")
+    await rate_limit(f"recipe:day:{user['user_id']}", RECIPES_PER_DAY, 86400, "Trop de recettes créées aujourd'hui. Réessayez demain.")
     recipe = Recipe(
         recipe_id=f"rec_{uuid.uuid4().hex[:12]}",
         user_id=user["user_id"],

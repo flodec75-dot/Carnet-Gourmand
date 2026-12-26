@@ -11,7 +11,7 @@ from database import db
 from models.auth import LoginIn, RegisterIn
 from services.passwords import check_password, hash_password
 from services.rate_limit import client_ip, rate_limit
-from services.sessions import current_user, new_session, public_user
+from services.sessions import current_user, new_session, public_user, token_hash
 
 router = APIRouter(prefix="/auth")
 
@@ -64,5 +64,5 @@ async def auth_logout(request: Request):
     auth = request.headers.get("Authorization", "")
     token = auth[7:] if auth.startswith("Bearer ") else None
     if token:
-        await db.user_sessions.delete_one({"session_token": token})
+        await db.user_sessions.delete_one({"session_token": token_hash(token)})
     return {"ok": True}

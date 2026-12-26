@@ -8,9 +8,11 @@ from typing import Optional
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
+from config import PHOTOS_PER_DAY
 from database import db
 from models.recipe import Recipe
 from services.images import prepare_jpeg
+from services.rate_limit import rate_limit
 from services.recipes import get_owned
 from services.storage import APP_NAME, put_object
 
@@ -27,6 +29,7 @@ async def discard_photo(user: dict, image_url: Optional[str]) -> None:
 
 
 async def set_recipe_photo(user: dict, recipe_id: str, raw: bytes, filename: Optional[str]):
+    await rate_limit(f"photo:day:{user['user_id']}", PHOTOS_PER_DAY, 86400, "Trop de photos envoyées aujourd'hui. Réessayez demain.")
     data = await prepare_jpeg(raw)
     path = f"{APP_NAME}/uploads/{user['user_id']}/{uuid.uuid4()}.jpg"
     try:

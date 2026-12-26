@@ -18,7 +18,7 @@ from services.subscription import revenuecat_key  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI()
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)  # pas de mode d'emploi public du serveur
 
 
 @app.get("/health", include_in_schema=False)
