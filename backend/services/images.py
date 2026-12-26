@@ -1,4 +1,4 @@
-"""Images reçues du téléphone : décodage, contrôle et conversion en JPEG."""
+"""Images reçues du téléphone : décodage, contrôle et réduction."""
 
 import asyncio
 import base64
@@ -24,7 +24,7 @@ def decode_b64(s: str) -> bytes:
         raise HTTPException(400, "Image illisible. Essayez une autre photo.")
 
 
-def to_jpeg(raw: bytes, max_side: int = 1600) -> bytes:
+def shrink(raw: bytes, max_side: int, fmt: str) -> bytes:
     from PIL import Image, ImageOps
     from pillow_heif import register_heif_opener
     register_heif_opener()  # iPhone HEIC/HEIF photos
@@ -35,21 +35,22 @@ def to_jpeg(raw: bytes, max_side: int = 1600) -> bytes:
     img = ImageOps.exif_transpose(img).convert("RGB")
     img.thumbnail((max_side, max_side))
     buf = io.BytesIO()
-    img.save(buf, format="JPEG", quality=82)
+    img.info.clear()  # retire notamment le lieu de prise de vue
+    img.save(buf, format=fmt, quality=80)
     return buf.getvalue()
 
 
-def to_jpeg_alone(raw: bytes, max_side: int) -> bytes:
+def shrink_alone(raw: bytes, max_side: int, fmt: str) -> bytes:
     with _one_at_a_time:
-        return to_jpeg(raw, max_side)
+        return shrink(raw, max_side, fmt)
 
 
-async def prepare_jpeg(raw: bytes, max_side: int = 1600) -> bytes:
+async def prepare_image(raw: bytes, max_side: int, fmt: str) -> bytes:
     """Contrôle la taille puis convertit l'image, sans bloquer le serveur."""
     if len(raw) > MAX_IMAGE_BYTES:
         raise HTTPException(413, "Image trop lourde (15 Mo maximum).")
     try:
-        return await asyncio.to_thread(to_jpeg_alone, raw, max_side)
+        return await asyncio.to_thread(shrink_alone, raw, max_side, fmt)
     except Exception as exc:
         logger.warning("image conversion failed: %s", exc)
         raise HTTPException(400, "Image illisible. Essayez une autre photo.")

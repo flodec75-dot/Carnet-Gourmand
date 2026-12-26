@@ -64,3 +64,16 @@ def test_session_token_is_not_stored_and_docs_are_closed(run, db):
         assert (await c.get("/api/auth/me", headers=me)).status_code == 401
         assert (await c.get("/docs")).status_code == (await c.get("/openapi.json")).status_code == 404
     run(s)
+
+
+def test_stored_photo_is_small_and_has_no_location():
+    from services.images import shrink
+    exif = Image.Exif()
+    exif[0x010E] = "lieu secret"
+    exif[0x0112] = 6  # photo prise en tenant le téléphone debout
+    buf = io.BytesIO()
+    Image.effect_noise((3000, 2000), 40).convert("RGB").save(buf, format="JPEG", exif=exif)
+    small = shrink(buf.getvalue(), config.STORED_PHOTO_SIDE, "WEBP")
+    img = Image.open(io.BytesIO(small))
+    assert img.format == "WEBP" and img.height == 1280 and img.width < img.height
+    assert b"lieu secret" not in small and not img.getexif()

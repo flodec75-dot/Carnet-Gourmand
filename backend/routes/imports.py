@@ -10,7 +10,7 @@ from config import MAX_PHOTOS
 from database import db
 from models.imports import ImageB64In, ImagesB64In, TextIn, UrlIn
 from services.ai import ai_extract
-from services.images import decode_b64, prepare_jpeg
+from services.images import decode_b64, prepare_image
 from services.rate_limit import rate_limit
 from services.recipes import save_recipe
 from services.sessions import current_user
@@ -79,7 +79,7 @@ async def import_photos(user: dict, photos: List[bytes]):
     if len(photos) > MAX_PHOTOS:
         raise HTTPException(422, f"{MAX_PHOTOS} photos maximum par recette.")
     logger.info("import photos: %s bytes", [len(raw) for raw in photos])
-    pages = [base64.b64encode(await prepare_jpeg(raw, 2048)).decode() for raw in photos]
+    pages = [base64.b64encode(await prepare_image(raw, 2048, "JPEG")).decode() for raw in photos]
     if len(pages) == 1:
         prompt = "Extrais la recette visible sur cette image (capture d'écran ou photo)."
     else:

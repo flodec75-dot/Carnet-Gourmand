@@ -120,7 +120,8 @@ def test_recipe_photo(run, stored, make_jpeg):
         url = f"/api/recipes/{(await create(c))['recipe_id']}"
         body = {"image_b64": base64.b64encode(make_jpeg()).decode()}
         first = (await c.post(f"{url}/photo-b64", json=body)).json()["image_url"]
-        assert (await c.get(first)).content[:2] == b"\xff\xd8"
+        photo = await c.get(first)
+        assert photo.content[8:12] == b"WEBP" and photo.headers["content-type"] == "image/webp"
         assert (await c.get(first, headers=U2)).status_code == 404
         c.headers.pop("Authorization")
         assert (await c.get(f"{first}?auth=tok")).status_code == 200
@@ -129,6 +130,7 @@ def test_recipe_photo(run, stored, make_jpeg):
         assert second != first and (await c.get(first)).status_code == 404
         await c.delete(url)
         assert (await c.get(second)).status_code == 404
+        assert stored == {}  # les photos remplacées ou supprimées ne prennent plus de place
     run(s)
 
 

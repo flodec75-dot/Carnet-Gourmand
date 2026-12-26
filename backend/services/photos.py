@@ -8,13 +8,13 @@ from typing import Optional
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from config import PHOTOS_PER_DAY
+from config import PHOTOS_PER_DAY, STORED_PHOTO_SIDE
 from database import db
 from models.recipe import Recipe
-from services.images import prepare_jpeg
+from services.images import prepare_image
 from services.rate_limit import rate_limit
 from services.recipes import get_owned
-from services.storage import APP_NAME, put_object
+from services.storage import APP_NAME, delete_object, put_object
 
 logger = logging.getLogger(__name__)
 
@@ -22,24 +22,31 @@ FILES_PREFIX = "/api/files/"
 
 
 async def discard_photo(user: dict, image_url: Optional[str]) -> None:
-    """Masque une photo stockée par l'app ; les images venant d'autres sites sont ignorées."""
+    """Efface une photo stockée par l'app ; les images venant d'autres sites sont ignorées."""
     if (image_url or "").startswith(FILES_PREFIX):
         path = image_url[len(FILES_PREFIX):]
-        await db.files.update_one({"storage_path": path, "owner_id": user["user_id"]}, {"$set": {"is_deleted": True}})
+        mine = {"storage_path": path, "owner_id": user["user_id"]}
+        if not (await db.files.update_one(mine, {"$set": {"is_deleted": True}})).matched_count:
+            return
+        try:
+            await run_in_threadpool(delete_object, path)
+            await db.files.delete_one(mine)
+        except Exception as exc:  # la photo reste masquée ; elle sera effacée avec le compte
+            logger.warning("photo delete failed: %s", exc)
 
 
 async def set_recipe_photo(user: dict, recipe_id: str, raw: bytes, filename: Optional[str]):
     await rate_limit(f"photo:day:{user['user_id']}", PHOTOS_PER_DAY, 86400, "Trop de photos envoyées aujourd'hui. Réessayez demain.")
-    data = await prepare_jpeg(raw)
-    path = f"{APP_NAME}/uploads/{user['user_id']}/{uuid.uuid4()}.jpg"
+    data = await prepare_image(raw, STORED_PHOTO_SIDE, "WEBP")
+    path = f"{APP_NAME}/uploads/{user['user_id']}/{uuid.uuid4()}.webp"
     try:
-        await run_in_threadpool(put_object, path, data, "image/jpeg")
+        await run_in_threadpool(put_object, path, data, "image/webp")
     except Exception as exc:
         logger.error("photo upload failed: %s", exc)
         raise HTTPException(502, "L'envoi de la photo a échoué. Réessayez.")
     await db.files.insert_one({
         "id": str(uuid.uuid4()), "owner_id": user["user_id"], "storage_path": path,
-        "original_filename": filename, "content_type": "image/jpeg", "size": len(data),
+        "original_filename": filename, "content_type": "image/webp", "size": len(data),
         "is_deleted": False, "created_at": datetime.now(timezone.utc).isoformat(),
     })
     await discard_photo(user, (await get_owned(recipe_id, user)).get("image_url"))
