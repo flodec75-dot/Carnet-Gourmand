@@ -51,7 +51,8 @@
         "expo-image-picker",
         {
           "cameraPermission": "Photographiez une recette pour l'importer",
-          "photosPermission": "Importez une recette depuis vos captures d'écran"
+          "photosPermission": "Importez une recette depuis vos captures d'écran",
+          "microphonePermission": false
         }
       ],
       "expo-sharing",
@@ -81,6 +82,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "d51d7a7c-fba0-4f03-9bf6-3bf74fcfdd48"
+      }
+    },
+    "owner": "novis91"
   }
 }

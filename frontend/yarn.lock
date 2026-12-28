@@ -824,15 +824,6 @@
     chalk "^4.0.0"
     debug "^4.3.4"
 
-"@expo/env@~2.5.3":
-  version "2.5.4"
-  resolved "https://registry.yarnpkg.com/@expo/env/-/env-2.5.4.tgz#0e4154afa664707e3ee80898ffa540c8c06d2c0c"
-  integrity sha512-CjzuExX8GegcNLpOw8BDO19RpzJBD1xCCMSfRL1eMfIGiwIJ9EBu0cE3jn3elk7rKvU5QqH15x72YLWTyxGL2g==
-  dependencies:
-    chalk "^4.0.0"
-    debug "^4.3.4"
-    getenv "^2.0.0"
-
 "@expo/fingerprint@^0.21.6":
   version "0.21.10"
   resolved "https://registry.yarnpkg.com/@expo/fingerprint/-/fingerprint-0.21.10.tgz#bd699f88f389256cb73cc08743c103d8a24c186b"
@@ -941,18 +932,7 @@
     invariant "^2.2.4"
     jest-worker "^29.7.0"
 
-"@expo/metro-runtime@58.0.15":
-  version "58.0.15"
-  resolved "https://registry.yarnpkg.com/@expo/metro-runtime/-/metro-runtime-58.0.15.tgz#0424b46d90a2dcd5989140670830ea19fdac59fa"
-  integrity sha512-csALn54hZUkHFM3FofWlU5MQcJB62deCt+JtHOhQogRT+k/VTtTuhLQCrCUOtO2MAUsyhrcRRa6Nh79e1bkvfg==
-  dependencies:
-    "@expo/log-box" "^58.0.13"
-    anser "^1.4.9"
-    pretty-format "^29.7.0"
-    stacktrace-parser "^0.1.10"
-    whatwg-fetch "^3.0.0"
-
-"@expo/metro-runtime@^58.0.15":
+"@expo/metro-runtime@58.0.19", "@expo/metro-runtime@^58.0.15":
   version "58.0.19"
   resolved "https://registry.yarnpkg.com/@expo/metro-runtime/-/metro-runtime-58.0.19.tgz#1e16ccbff20661ae7c3c63efc69339c2efe27e7a"
   integrity sha512-79sGaqzMJMXGoMg0wMlv3VyE+6ZgTVgRr0mQyb/XvDuu1RsfAiQUqOV++RBdcu0bTQUO2J35/PA9fFWH3VBLbg==
@@ -1071,7 +1051,7 @@
     resolve-from "^5.0.0"
     semver "^7.7.4"
 
-"@expo/require-utils@^58.0.4", "@expo/require-utils@^58.0.5", "@expo/require-utils@^58.0.6":
+"@expo/require-utils@^58.0.5", "@expo/require-utils@^58.0.6":
   version "58.0.6"
   resolved "https://registry.yarnpkg.com/@expo/require-utils/-/require-utils-58.0.6.tgz#0baae831b3d4560ac82ff8a564700aafefae3489"
   integrity sha512-k9Ce7indjY3+nRBNT6wKw7NghN7pP6WhFnYNjuDiAypwjtVgaZHpD9fo0/g3/emDUpM6ebl8Ekz/teyUGfD9og==
@@ -3210,15 +3190,7 @@ expo-camera@~58.0.14:
   dependencies:
     barcode-detector "^3.0.0"
 
-expo-constants@58.0.13:
-  version "58.0.13"
-  resolved "https://registry.yarnpkg.com/expo-constants/-/expo-constants-58.0.13.tgz#766177f24940be1a57887f8689f0148a8e68cb9f"
-  integrity sha512-zUj1rcnYg0O2wKF9L32ToEtFujc5OkslZJ4lWeg+fEwoPMLVwldn6kdEkX8zx31KgSwF94Ey1mIFdFX8Brp73Q==
-  dependencies:
-    "@expo/env" "~2.5.3"
-    "@expo/require-utils" "^58.0.4"
-
-expo-constants@~58.0.12, expo-constants@~58.0.13, expo-constants@~58.0.16:
+expo-constants@58.0.16, expo-constants@~58.0.12, expo-constants@~58.0.13, expo-constants@~58.0.16:
   version "58.0.16"
   resolved "https://registry.yarnpkg.com/expo-constants/-/expo-constants-58.0.16.tgz#8a9a3290752dda7fec501f3e5c1bb752e9a72aa9"
   integrity sha512-sVETnE1ktBMclc2Ve3qNrHhOCCio75a9JdghnJYGbqblmKfrrfE+lO9K4g9kNtmslIBLTK9Dyty6PbubkXs3Yw==
@@ -3241,12 +3213,7 @@ expo-file-system@~58.0.10:
   resolved "https://registry.yarnpkg.com/expo-file-system/-/expo-file-system-58.0.18.tgz#8356016cf4cb993ef915eddad996d092cbc13409"
   integrity sha512-x8gMl8RBXXyJQQ1LYQj3QzIJEwwyKuu3FSzbUTeQRyk5qBjAZ8BfiDT2qJob45mPx5iBCPzCiQkmw4xeI3SR4Q==
 
-expo-font@58.0.9:
-  version "58.0.9"
-  resolved "https://registry.yarnpkg.com/expo-font/-/expo-font-58.0.9.tgz#66e906810ffe91ec69d938037440c0bf467dcb08"
-  integrity sha512-C8sIeVA2NBb76xqqnQ6eVzfXezAfKJC4qVGU9ukKM4KXdLtkhH5bRCvRSc6qUFUmrcNoM3RjI78SEH3lhigRSg==
-
-expo-font@~58.0.9:
+expo-font@58.0.12, expo-font@~58.0.9:
   version "58.0.12"
   resolved "https://registry.yarnpkg.com/expo-font/-/expo-font-58.0.12.tgz#5ff24feba8c7d32626e034bd93b5b58aa3c34433"
   integrity sha512-5m8TJrQ27DT1815P066HBtcHINgD8yuIqH4ca2ZyYwCsPa4QZ8UzOBDtrHnAMWMAlAgol+PGVj9aKeoYov70JA==
@@ -3297,15 +3264,7 @@ expo-linear-gradient@58.0.3:
   resolved "https://registry.yarnpkg.com/expo-linear-gradient/-/expo-linear-gradient-58.0.3.tgz#e910f55d49518323ba396d1e7ad24eb98d40e643"
   integrity sha512-sh6LXrlaCtlDlZ1CPPFRJWd3bl9lAr8e0hT61PvzMmkxd5sd3POe9QuWtct58wpp7PgOH2okB3iw4tq3ICA4Sg==
 
-expo-linking@58.0.14:
-  version "58.0.14"
-  resolved "https://registry.yarnpkg.com/expo-linking/-/expo-linking-58.0.14.tgz#44fdf0037effc07a174d1357c7aa4c7dc0f241ff"
-  integrity sha512-cYzi8CTdllCTnEk+jmlaFXUZQudGlYv0KHw/DBvJIvsh4FYKMv/De2FlMObaXPU7XnGpRkBwuBKfIyAYjSDORw==
-  dependencies:
-    expo-constants "~58.0.13"
-    invariant "^2.2.4"
-
-expo-linking@~58.0.13:
+expo-linking@58.0.18, expo-linking@~58.0.13:
   version "58.0.18"
   resolved "https://registry.yarnpkg.com/expo-linking/-/expo-linking-58.0.18.tgz#238a9c569694bbf22890f550d93ac6b3e9e90f48"
   integrity sha512-dx0Ddm8DrpMw4iQ1LgCyJeHZdtTr6Gk2XUEerU0cTg9uSZB7Qr1qiiY/qSNIP2xn7YHfINkrTGM+CO+2LWVqOQ==
@@ -3745,11 +3704,6 @@ get-tsconfig@^4.10.0:
   integrity sha512-aqQA2jGYL4N1yJe7hVWK/XqClvOfnRf5xfUU/cvML3TSVv57LBHrpJmFjnH/6WjNYY8K94nwD51VdtpSmIAfLg==
   dependencies:
     resolve-pkg-maps "^1.0.0"
-
-getenv@^2.0.0:
-  version "2.0.0"
-  resolved "https://registry.yarnpkg.com/getenv/-/getenv-2.0.0.tgz#b1698c7b0f29588f4577d06c42c73a5b475c69e0"
-  integrity sha512-VilgtJj/ALgGY77fiLam5iD336eSWi96Q15JSAG1zi8NRBysm3LXKdGnHb4m5cuyxvOLQQKWpBZAT6ni4FI2iQ==
 
 glob-parent@^6.0.2:
   version "6.0.2"
@@ -5654,15 +5608,7 @@ react-native-safe-area-context@5.10.1:
   resolved "https://registry.yarnpkg.com/react-native-safe-area-context/-/react-native-safe-area-context-5.10.1.tgz#d05ecf41d18c1a748b49c40a700936e5235a172d"
   integrity sha512-ax0T3cAHQIhuAjDQpJ9C1Le96aRiM9PF+Kmgg7Y8+mD7QJMEIx04cG0eG3EGUTdvymgOkCrkakgZFwuOIuNQGw==
 
-react-native-screens@4.30.0:
-  version "4.30.0"
-  resolved "https://registry.yarnpkg.com/react-native-screens/-/react-native-screens-4.30.0.tgz#1ec198b7312168830004335921e15ac040608032"
-  integrity sha512-FrZG/Q5gqoDu0SgP4d2Ly0qdio5DR1KdGPEYImhkz7tmrhpML4C39m6RYLGd5TVLHZwcCh8NPvW9rylevjD0uQ==
-  dependencies:
-    react-freeze "^1.0.0"
-    warn-once "^0.1.0"
-
-"react-native-screens@^4.30.0 || ^5.0.0-alpha.3":
+react-native-screens@4.31.0, "react-native-screens@^4.30.0 || ^5.0.0-alpha.3":
   version "4.31.0"
   resolved "https://registry.yarnpkg.com/react-native-screens/-/react-native-screens-4.31.0.tgz#a6291bfec91be769f0b1d55e19357e56ee743cef"
   integrity sha512-PbTiP2fN+KTgTOYNnM1f+z2vmK7N67upknSDXw/gIwYynbGX70Ghe/gdFsu6ABuEfbwTAg87Pue5fd7vpLPLBw==
