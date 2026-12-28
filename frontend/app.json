@@ -2,7 +2,7 @@
   "expo": {
     "name": "Carnet Gourmand",
     "slug": "carnet-gourmand",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "carnetgourmand",
@@ -18,7 +18,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#000000"
+        "backgroundColor": "#D46B53"
       },
       "package": "com.carnetgourmand.app",
       "permissions": [
@@ -38,7 +38,7 @@
           "image": "./assets/images/splash-image.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#000000"
+          "backgroundColor": "#D46B53"
         }
       ],
       "expo-font",
