@@ -9,6 +9,7 @@ import { AuthError, BASE_URL, User, api, setAuthToken, setUnauthorizedHandler } 
 import { askGoogleAccount, canUseGoogleWindow, forgetGoogleAccount } from "@/src/google-window";
 import { queryClient } from "@/src/query-client";
 import { storage } from "@/src/utils/storage";
+import { t } from "@/src/i18n";
 
 const TOKEN_KEY = "auth_token";
 const USER_KEY = "auth_user";
@@ -28,6 +29,8 @@ type AuthState = {
   login: () => Promise<void>;
   logout: () => Promise<void>;
   signInWithSession: (sessionToken: string, user: User) => Promise<void>;
+  /** Après un changement de nom ou de photo. */
+  updateUser: (user: User) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -42,9 +45,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [awaitingCode, setAwaitingCode] = useState(false);
 
   // Screens may mount behind the splash before the token is restored; refetch once signed in.
+  const userId = user?.user_id;
   useEffect(() => {
-    if (user) queryClient.invalidateQueries();
-  }, [user]);
+    if (userId) queryClient.invalidateQueries();
+  }, [userId]);
 
   const clearSession = useCallback(async () => {
     await storage.secureRemove(TOKEN_KEY);
@@ -60,6 +64,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthToken(sessionToken);
     queryClient.clear();
     setUser(u);
+  }, []);
+
+  const updateUser = useCallback(async (u: User) => {
+    setUser(u);
+    await storage.setItem(USER_KEY, JSON.stringify(u));
   }, []);
 
   useEffect(() => {
@@ -124,10 +133,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         handoffNonce.current = null;
         setAwaitingCode(false);
       }
-      setError(typeof data.detail === "string" ? data.detail : "Erreur de connexion. Veuillez réessayer.");
+      setError(typeof data.detail === "string" ? t(data.detail) : t("Erreur de connexion. Veuillez réessayer."));
     } catch (e) {
       console.log("[auth] claim error", String(e));
-      setError("Connexion impossible. Vérifiez votre réseau et réessayez.");
+      setError(t("Connexion impossible. Vérifiez votre réseau et réessayez."));
     } finally {
       setSigningIn(false);
     }
@@ -163,7 +172,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.log("[auth] login error", String(e));
       setSigningIn(false);
       setAwaitingCode(false);
-      setError("Erreur de connexion. Veuillez réessayer.");
+      setError(t("Erreur de connexion. Veuillez réessayer."));
     }
   }, [submitCode]);
 
@@ -190,10 +199,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await post("app", { id_token: idToken });
       const data = await res.json().catch(() => ({}));
       if (res.ok) await signInWithSession(data.session_token, data.user);
-      else setError(typeof data.detail === "string" ? data.detail : "Erreur de connexion. Veuillez réessayer.");
+      else setError(typeof data.detail === "string" ? t(data.detail) : t("Erreur de connexion. Veuillez réessayer."));
     } catch (e) {
       console.log("[auth] google app error", String(e));
-      setError("Connexion impossible. Vérifiez votre réseau et réessayez.");
+      setError(t("Connexion impossible. Vérifiez votre réseau et réessayez."));
     } finally {
       setSigningIn(false);
     }
@@ -208,7 +217,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [clearSession]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, signingIn, error, awaitingCode, submitCode, cancelCode, login, logout, signInWithSession }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, loading, signingIn, error, awaitingCode, submitCode, cancelCode, login, logout, signInWithSession, updateUser }}>{children}</AuthContext.Provider>
   );
 }
 

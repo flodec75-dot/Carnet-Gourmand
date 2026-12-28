@@ -7,6 +7,7 @@ import { api } from "@/src/api";
 import { addDays, isoDate } from "@/src/utils/dates";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles } from "@/src/theme";
+import { locale, t } from "@/src/i18n";
 
 type Props = { visible: boolean; recipeId: string; onClose: () => void; onDone: (msg: string) => void };
 
@@ -25,7 +26,7 @@ export function PlanSheet({ visible, recipeId, onClose, onDone }: Props) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["plan"] });
       const d = days.find((x) => isoDate(x) === date)!;
-      onDone(`Ajoutée au planning : ${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" })}, ${meal}.`);
+      onDone(t("Ajoutée au planning : {day}, {meal}.", { day: d.toLocaleDateString(locale(), { weekday: "long", day: "numeric" }), meal: t(meal) }));
     },
     onError: (e: Error) => setError(e.message),
   });
@@ -34,7 +35,7 @@ export function PlanSheet({ visible, recipeId, onClose, onDone }: Props) {
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl }]} testID="plan-sheet">
-          <Text style={styles.title}>Planifier</Text>
+          <Text style={styles.title}>{t("Planifier")}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow} contentContainerStyle={styles.chipRowContent}>
             {days.map((d, i) => {
               const iso = isoDate(d);
@@ -42,7 +43,7 @@ export function PlanSheet({ visible, recipeId, onClose, onDone }: Props) {
               return (
                 <Pressable key={iso} testID={`plan-sheet-day-${iso}`} onPress={() => setDate(iso)} style={[styles.dayChip, active && styles.chipActive]}>
                   <Text style={[styles.dayTop, active && styles.textActive]}>
-                    {i === 0 ? "Auj." : d.toLocaleDateString("fr-FR", { weekday: "short" })}
+                    {i === 0 ? t("Auj.") : d.toLocaleDateString(locale(), { weekday: "short" })}
                   </Text>
                   <Text style={[styles.dayNum, active && styles.textActive]}>{d.getDate()}</Text>
                 </Pressable>
@@ -52,16 +53,16 @@ export function PlanSheet({ visible, recipeId, onClose, onDone }: Props) {
           <View style={styles.meals}>
             {(["midi", "soir"] as const).map((m) => (
               <Pressable key={m} testID={`plan-sheet-meal-${m}`} onPress={() => setMeal(m)} style={[styles.meal, meal === m && styles.chipActive]}>
-                <Text style={[styles.mealText, meal === m && styles.textActive]}>{m === "midi" ? "Midi" : "Soir"}</Text>
+                <Text style={[styles.mealText, meal === m && styles.textActive]}>{m === "midi" ? t("Midi") : t("Soir")}</Text>
               </Pressable>
             ))}
           </View>
           {error && <Text style={styles.error}>{error}</Text>}
           <Pressable testID="plan-sheet-confirm" style={styles.primary} onPress={() => add.mutate()} disabled={add.isPending}>
-            {add.isPending ? <ActivityIndicator /> : <Text style={styles.primaryText}>Ajouter au planning</Text>}
+            {add.isPending ? <ActivityIndicator /> : <Text style={styles.primaryText}>{t("Ajouter au planning")}</Text>}
           </Pressable>
           <Pressable testID="plan-sheet-cancel" style={styles.cancel} onPress={onClose}>
-            <Text style={styles.cancelText}>Annuler</Text>
+            <Text style={styles.cancelText}>{t("Annuler")}</Text>
           </Pressable>
         </Pressable>
       </Pressable>

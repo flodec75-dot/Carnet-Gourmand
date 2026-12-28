@@ -12,6 +12,7 @@ import { formatQty } from "@/src/utils/format";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 import { cookSteps, recipeSections, sectionLabel } from "@/src/utils/sections";
+import { t } from "@/src/i18n";
 
 export default function CookMode() {
   const { id, servings } = useLocalSearchParams<{ id: string; servings?: string }>();
@@ -57,7 +58,7 @@ export default function CookMode() {
         </Pressable>
         <Pressable testID="cook-ingredients-button" onPress={() => setShowIngredients(true)} style={styles.ingBtn}>
           <Feather name="list" size={16} color={colors.onSurface} />
-          <Text style={styles.ingBtnText}>Ingrédients</Text>
+          <Text style={styles.ingBtnText}>{t("Ingrédients")}</Text>
         </Pressable>
       </View>
 
@@ -71,7 +72,7 @@ export default function CookMode() {
         </Text>
       )}
       <Text style={styles.stepLabel} testID="cook-step-indicator">
-        Étape {currentStep?.number ?? 1} sur {currentStep?.total ?? total}
+        {t("Étape {n} sur {total}", { n: currentStep?.number ?? 1, total: currentStep?.total ?? total })}
       </Text>
       <Text style={styles.recipeTitle} numberOfLines={1}>{recipe.title}</Text>
 
@@ -89,14 +90,14 @@ export default function CookMode() {
           style={[styles.navBtn, styles.navSecondary, step === 0 && { opacity: 0.35 }]}
         >
           <Feather name="chevron-left" size={22} color={colors.onSurface} />
-          <Text style={styles.navSecondaryText}>Précédent</Text>
+          <Text style={styles.navSecondaryText}>{t("Précédent")}</Text>
         </Pressable>
         <Pressable
           testID="cook-next-button"
           onPress={() => (last ? close() : setStep((s) => s + 1))}
           style={[styles.navBtn, styles.navPrimary]}
         >
-          <Text style={styles.navPrimaryText}>{last ? "Terminé" : "Suivant"}</Text>
+          <Text style={styles.navPrimaryText}>{last ? t("Terminé") : t("Suivant")}</Text>
           <Feather name={last ? "check" : "chevron-right"} size={22} color={colors.onBrandPrimary} />
         </Pressable>
       </View>
@@ -105,7 +106,7 @@ export default function CookMode() {
         <Pressable style={styles.backdrop} onPress={() => setShowIngredients(false)}>
           <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl }]} testID="cook-ingredients-sheet">
             <View style={styles.sheetHead}>
-              <Text style={styles.sheetTitle}>Ingrédients</Text>
+              <Text style={styles.sheetTitle}>{t("Ingrédients")}</Text>
               <Pressable testID="cook-ingredients-close" onPress={() => setShowIngredients(false)} style={styles.iconBtn}>
                 <Feather name="x" size={22} color={colors.onSurface} />
               </Pressable>

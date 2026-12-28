@@ -18,6 +18,7 @@ import { useShareIntentContext } from "expo-share-intent";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 export default function ImportScreen() {
   const insets = useSafeAreaInsets();
@@ -64,7 +65,7 @@ export default function ImportScreen() {
   const submit = async () => {
     if (loading) return;
     if (quota.statusLoading) {
-      setError("Vérification de votre abonnement… réessayez dans un instant.");
+      setError(t("Vérification de votre abonnement… réessayez dans un instant."));
       return;
     }
     setLoading(true);
@@ -76,7 +77,7 @@ export default function ImportScreen() {
         return;
       }
     } catch {
-      setError("Connexion impossible. Vérifiez votre réseau et réessayez.");
+      setError(t("Connexion impossible. Vérifiez votre réseau et réessayez."));
       setLoading(false);
       return;
     }
@@ -98,7 +99,7 @@ export default function ImportScreen() {
       setSharedNote(false);
       router.push(`/recipe/${recipe.recipe_id}`);
     } catch (e: any) {
-      setError(e?.message || "Impossible d'importer la recette. Vérifiez le lien ou le texte.");
+      setError(e?.message || t("Impossible d'importer la recette. Vérifiez le lien ou le texte."));
     } finally {
       setLoading(false);
     }
@@ -107,15 +108,15 @@ export default function ImportScreen() {
   return (
     <View style={styles.root} testID="import-screen">
       <View style={[styles.header, { paddingTop: insets.top + spacing.lg }]}>
-        <Text style={styles.title}>Importer</Text>
-        <Text style={styles.subtitle}>L’IA récupère et met en forme la recette pour vous.</Text>
+        <Text style={styles.title}>{t("Importer")}</Text>
+        <Text style={styles.subtitle}>{t("L’IA récupère et met en forme la recette pour vous.")}</Text>
         <Pressable
           testID="import-manual-button"
           onPress={() => router.push({ pathname: "/edit/[id]", params: { id: "new" } })}
           style={({ pressed }) => [styles.manualBtn, pressed && { opacity: 0.8 }]}
         >
           <Feather name="edit-3" size={18} color={colors.brandPrimary} />
-          <Text style={styles.manualText}>Saisir ma propre recette</Text>
+          <Text style={styles.manualText}>{t("Saisir ma propre recette")}</Text>
           <Feather name="chevron-right" size={18} color={colors.muted} />
         </Pressable>
         {quota.remaining !== null && <QuotaBanner remaining={quota.remaining} onPress={() => router.push("/paywall")} />}
@@ -136,12 +137,12 @@ export default function ImportScreen() {
         {sharedNote && (
           <View style={styles.sharedNote} testID="import-shared-note">
             <Feather name="share" size={16} color={colors.brandPrimary} />
-            <Text style={styles.sharedText}>Contenu partagé reçu : vérifiez puis importez.</Text>
+            <Text style={styles.sharedText}>{t("Contenu partagé reçu : vérifiez puis importez.")}</Text>
           </View>
         )}
         {mode === "url" && (
           <View>
-            <Text style={styles.label}>Lien de la recette</Text>
+            <Text style={styles.label}>{t("Lien de la recette")}</Text>
             <TextInput
               testID="import-url-input"
               value={url}
@@ -154,20 +155,19 @@ export default function ImportScreen() {
               style={styles.input}
             />
             <Text style={styles.hint}>
-              Sites de cuisine, blogs, publications Instagram ou Facebook. Si une publication est privée ou illisible, copiez son texte dans
-              l’onglet « Texte ».
+              {t("Sites de cuisine, blogs, publications Instagram ou Facebook. Si une publication est privée ou illisible, copiez son texte dans l’onglet « Texte ».")}
             </Text>
           </View>
         )}
 
         {mode === "text" && (
           <View>
-            <Text style={styles.label}>Texte de la publication</Text>
+            <Text style={styles.label}>{t("Texte de la publication")}</Text>
             <TextInput
               testID="import-text-input"
               value={text}
               onChangeText={setText}
-              placeholder="Collez ici la légende Instagram, le post Facebook ou la recette…"
+              placeholder={t("Collez ici la légende Instagram, le post Facebook ou la recette…")}
               placeholderTextColor={colors.muted}
               multiline
               textAlignVertical="top"
@@ -194,12 +194,12 @@ export default function ImportScreen() {
           {loading ? (
             <View style={styles.row}>
               <ActivityIndicator color={colors.onBrandPrimary} />
-              <Text style={styles.submitText}>Extraction de la recette en cours…</Text>
+              <Text style={styles.submitText}>{t("Extraction de la recette en cours…")}</Text>
             </View>
           ) : (
             <View style={styles.row}>
               <Feather name="download" size={18} color={colors.onBrandPrimary} />
-              <Text style={styles.submitText}>{error ? "Réessayer" : "Importer"}</Text>
+              <Text style={styles.submitText}>{error ? t("Réessayer") : t("Importer")}</Text>
             </View>
           )}
         </Pressable>

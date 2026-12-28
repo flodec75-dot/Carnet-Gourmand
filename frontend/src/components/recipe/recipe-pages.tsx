@@ -11,6 +11,7 @@ import { StepList } from "@/src/components/recipe/step-list";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 import { sectionLabel } from "@/src/utils/sections";
+import { t } from "@/src/i18n";
 
 type Props = { sections: Section[]; factor: number; servings: number; onServings: (servings: number) => void };
 
@@ -45,20 +46,20 @@ export function RecipePages({ sections, factor, servings, onServings }: Props) {
       <GestureDetector gesture={swipe} touchAction="pan-y">
         <View testID={`recipe-section-${index}`} collapsable={false}>
           <View style={styles.head}>
-            <Text style={styles.title}>Ingrédients</Text>
+            <Text style={styles.title}>{t("Ingrédients")}</Text>
             <ServingsStepper value={servings} onChange={onServings} />
           </View>
-          {several && !section.ingredients.length && <Text style={styles.empty}>Aucun ingrédient dans cette partie.</Text>}
+          {several && !section.ingredients.length && <Text style={styles.empty}>{t("Aucun ingrédient dans cette partie.")}</Text>}
           <IngredientList ingredients={section.ingredients} factor={factor} />
 
-          <Text style={[styles.title, styles.steps]}>Préparation</Text>
-          {several && !section.steps.length && <Text style={styles.empty}>Aucune étape dans cette partie.</Text>}
+          <Text style={[styles.title, styles.steps]}>{t("Préparation")}</Text>
+          {several && !section.steps.length && <Text style={styles.empty}>{t("Aucune étape dans cette partie.")}</Text>}
           <StepList steps={section.steps} />
 
           {next && (
             <Pressable testID="recipe-next-section" onPress={() => goTo(index + 1)} style={styles.next}>
               <Text style={styles.nextText} numberOfLines={1}>
-                Partie suivante : {sectionLabel(next.name, index + 1)}
+                {t("Partie suivante : {name}", { name: sectionLabel(next.name, index + 1) })}
               </Text>
               <Feather name="arrow-right" size={18} color={colors.brandPrimary} />
             </Pressable>

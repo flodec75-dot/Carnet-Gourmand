@@ -1,6 +1,6 @@
 """Recettes : données enregistrées et données reçues."""
 
-from typing import Annotated, List, Optional
+from typing import Annotated, List, Literal, Optional
 
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
@@ -74,3 +74,10 @@ class RecipeUpdate(BaseModel):
     sections: Optional[List[SectionIn]] = Field(None, max_length=20)
     ingredients: Optional[List[IngredientIn]] = Field(None, max_length=1000)
     steps: Optional[List[StepText]] = Field(None, max_length=1000)
+
+
+class RecipeBatchIn(BaseModel):
+    """Une même action sur plusieurs recettes."""
+    recipe_ids: List[Annotated[str, StringConstraints(max_length=100)]] = Field(..., min_length=1, max_length=500)
+    action: Literal["delete", "favorite", "unfavorite", "category"]
+    category: Optional[str] = None

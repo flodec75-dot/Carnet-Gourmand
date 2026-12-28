@@ -2,6 +2,7 @@
 
 import type { Ingredient, Recipe } from "@/src/api/types";
 import { recipeSections, sectionLabel } from "@/src/utils/sections";
+import { locale, t } from "@/src/i18n";
 
 const ingredientLine = (i: Ingredient) => `• ${[formatQty(i.quantity, 1), i.unit, i.name].filter(Boolean).join(" ")}`;
 const stepLine = (s: string, i: number) => `${i + 1}. ${s}`;
@@ -10,14 +11,14 @@ const stepLine = (s: string, i: number) => `${i + 1}. ${s}`;
 export function recipeAsText(r: Recipe): string {
   const sections = recipeSections(r);
   const time = formatMinutes((r.prep_time ?? 0) + (r.cook_time ?? 0) || null);
-  const lines = [r.title, [`${r.servings} pers.`, time].filter(Boolean).join(" · ")];
+  const lines = [r.title, [`${r.servings} ${t("pers.")}`, time].filter(Boolean).join(" · ")];
   sections.forEach((s, i) => {
     if (sections.length > 1) lines.push("", `— ${sectionLabel(s.name, i)} —`);
-    if (s.ingredients.length) lines.push("", "INGRÉDIENTS", ...s.ingredients.map(ingredientLine));
-    if (s.steps.length) lines.push("", "PRÉPARATION", ...s.steps.map(stepLine));
+    if (s.ingredients.length) lines.push("", t("INGRÉDIENTS"), ...s.ingredients.map(ingredientLine));
+    if (s.steps.length) lines.push("", t("PRÉPARATION"), ...s.steps.map(stepLine));
   });
-  if (r.source_url) lines.push("", `Source : ${r.source_url}`);
-  lines.push("", "Partagé avec Carnet Gourmand");
+  if (r.source_url) lines.push("", t("Source : {url}", { url: r.source_url }));
+  lines.push("", t("Partagé avec Carnet Gourmand"));
   return lines.join("\n");
 }
 
@@ -29,7 +30,7 @@ export function formatQty(q: number | null, factor: number): string {
   const int = Math.floor(rounded);
   const dec = (Math.round((rounded - int) * 100) / 100).toString();
   if (fractions[dec]) return int > 0 ? `${int}${fractions[dec]}` : fractions[dec];
-  return String(rounded).replace(".", ",");
+  return locale() === "fr-FR" ? String(rounded).replace(".", ",") : String(rounded);
 }
 
 export function formatMinutes(m: number | null): string | null {

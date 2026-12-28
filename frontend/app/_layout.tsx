@@ -3,7 +3,7 @@ import { useFonts } from "expo-font";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ShareIntentProvider, useShareIntentContext } from "expo-share-intent";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, LogBox, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -11,6 +11,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { AuthProvider, useAuth } from "@/src/auth";
 import { ErrorBoundary } from "@/src/components/error-boundary";
 import { fontAssets } from "@/src/fonts";
+import { loadPreferences } from "@/src/preferences";
 import { queryClient } from "@/src/query-client";
 import { initializeRevenueCat, SubscriptionProvider } from "@/src/revenuecat";
 import { shareIntentEnabled } from "@/src/share-intent";
@@ -30,7 +31,7 @@ function Gate() {
   const { user, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const { hasShareIntent } = useShareIntentContext();
 
   useEffect(() => {
@@ -44,7 +45,8 @@ function Gate() {
   return (
     <SubscriptionProvider userId={user?.user_id ?? null}>
     <View style={[styles.root, { backgroundColor: colors.surface }]}>
-      <StatusBar style="dark" />
+      {/* La page de connexion a toujours une photo sombre. */}
+      <StatusBar style={scheme === "dark" || (segments[0] as string) === "login" ? "light" : "dark"} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
         <Stack.Screen name="cook/[id]" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="edit/[id]" options={{ animation: "slide_from_bottom" }} />
@@ -64,6 +66,10 @@ function Gate() {
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts(fontAssets);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  useEffect(() => {
+    void loadPreferences().finally(() => setPreferencesLoaded(true));
+  }, []);
   // One app level ErrorBoundary; a render crash shows a reload screen
   // instead of a blank app. GestureHandlerRootView must wrap the whole tree
   // or any gesture/swipe/drawer screen crashes in Expo Go.
@@ -73,7 +79,7 @@ export default function RootLayout() {
         <ErrorBoundary>
           <QueryClientProvider client={queryClient}>
             <KeyboardProvider>
-              <AuthProvider>{fontsLoaded ? <Gate /> : <View style={styles.root} />}</AuthProvider>
+              <AuthProvider>{fontsLoaded && preferencesLoaded ? <Gate /> : <View style={styles.root} />}</AuthProvider>
             </KeyboardProvider>
           </QueryClientProvider>
         </ErrorBoundary>

@@ -10,6 +10,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { useAuth } from "@/src/auth";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 const HERO =
   "https://images.unsplash.com/photo-1663530761401-15eefb544889?crop=entropy&cs=srgb&fm=jpg&q=80&w=1200";
@@ -27,16 +28,18 @@ export default function Login() {
     <View style={styles.root} testID="login-screen">
       <Image source={{ uri: HERO }} style={styles.hero} contentFit="cover" transition={400} />
       <LinearGradient
-        colors={["transparent", "rgba(28,27,26,0.55)", colors.surfaceInverse]}
+        colors={["transparent", "rgba(28,27,26,0.55)", colors.overlay]}
         locations={[0, 0.45, 1]}
         style={styles.scrim}
       />
-      <KeyboardAvoidingView behavior="padding" style={[styles.content, { paddingTop: insets.top + spacing.xxxl, paddingBottom: insets.bottom + spacing.xl }]}>
+      {/* La marge du bas est dans une vue à part : KeyboardAvoidingView remplace la sienne quand le clavier est fermé. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.keyboard}>
+        <View style={[styles.content, { paddingTop: insets.top + spacing.xxxl, paddingBottom: insets.bottom + spacing.xxxl }]}>
         <View style={styles.brandBlock}>
-          <Text style={styles.kicker}>VOS RECETTES, ENFIN RANGÉES</Text>
+          <Text style={styles.kicker}>{t("VOS RECETTES, ENFIN RANGÉES")}</Text>
           <Text style={styles.title} testID="login-title">Carnet{"\n"}Gourmand</Text>
           <Text style={styles.subtitle}>
-            Importez une recette depuis un site, une publication Facebook ou Instagram, ou une simple capture d’écran.
+            {t("Importez une recette depuis un site, une publication Facebook ou Instagram, ou une simple capture d’écran.")}
           </Text>
         </View>
         <View>
@@ -47,7 +50,7 @@ export default function Login() {
           )}
           {awaitingCode ? (
             <View testID="login-code-form">
-              <Text style={styles.codeLabel}>Saisissez le code à 6 chiffres affiché sur la page après la connexion Google.</Text>
+              <Text style={styles.codeLabel}>{t("Saisissez le code à 6 chiffres affiché sur la page après la connexion Google.")}</Text>
               <TextInput
                 testID="login-code-input"
                 value={code}
@@ -64,10 +67,10 @@ export default function Login() {
                 disabled={!codeReady}
                 style={[styles.button, !codeReady && { opacity: 0.5 }]}
               >
-                {signingIn ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.buttonText}>Valider le code</Text>}
+                {signingIn ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.buttonText}>{t("Valider le code")}</Text>}
               </Pressable>
               <Pressable testID="login-code-cancel" onPress={() => { setCode(""); cancelCode(); }} style={styles.codeCancel}>
-                <Text style={styles.altText}>Annuler</Text>
+                <Text style={styles.altText}>{t("Annuler")}</Text>
               </Pressable>
             </View>
           ) : (
@@ -83,18 +86,19 @@ export default function Login() {
             ) : (
               <>
                 <Feather name="log-in" size={20} color={colors.onBrandPrimary} />
-                <Text style={styles.buttonText}>Continuer avec Google</Text>
+                <Text style={styles.buttonText}>{t("Continuer avec Google")}</Text>
               </>
             )}
           </Pressable>
           <View style={styles.altRow}>
             <Pressable testID="login-email-button" onPress={() => router.push("/login-email")} style={({ pressed }) => [styles.alt, pressed && { opacity: 0.85 }]}>
-              <Feather name="mail" size={18} color={colors.onSurfaceInverse} />
-              <Text style={styles.altText}>E-mail</Text>
+              <Feather name="mail" size={18} color={colors.onOverlay} />
+              <Text style={styles.altText}>{t("E-mail")}</Text>
             </Pressable>
           </View>
           </>
           )}
+        </View>
         </View>
       </KeyboardAvoidingView>
     </View>
@@ -102,14 +106,15 @@ export default function Login() {
 }
 
 const useStyles = makeStyles((c) => ({
-  root: { flex: 1, backgroundColor: c.surfaceInverse },
+  root: { flex: 1, backgroundColor: c.overlay },
   hero: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   scrim: { position: "absolute", left: 0, right: 0, bottom: 0, height: "75%" },
+  keyboard: { flex: 1 },
   content: { flex: 1, justifyContent: "space-between", paddingHorizontal: spacing.xl },
   brandBlock: { marginTop: "35%" },
-  kicker: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 2, color: c.onSurfaceInverse, opacity: 0.85 },
-  title: { fontFamily: fonts.displayBold, fontSize: 60, lineHeight: 62, color: c.onSurfaceInverse, marginTop: spacing.md },
-  subtitle: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24, color: c.onSurfaceInverse, opacity: 0.9, marginTop: spacing.lg, maxWidth: 320 },
+  kicker: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 2, color: c.onOverlay, opacity: 0.85 },
+  title: { fontFamily: fonts.displayBold, fontSize: 60, lineHeight: 62, color: c.onOverlay, marginTop: spacing.md },
+  subtitle: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24, color: c.onOverlay, opacity: 0.9, marginTop: spacing.lg, maxWidth: 320 },
   button: {
     height: 56,
     borderRadius: radius.lg,
@@ -120,11 +125,11 @@ const useStyles = makeStyles((c) => ({
     gap: spacing.sm,
   },
   buttonText: { fontFamily: fonts.bold, fontSize: 16, color: c.onBrandPrimary },
-  codeLabel: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 22, color: c.onSurfaceInverse, marginBottom: spacing.md },
+  codeLabel: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 22, color: c.onOverlay, marginBottom: spacing.md },
   codeInput: { height: 56, borderRadius: radius.md, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.bold, fontSize: 24, letterSpacing: 8, textAlign: "center", marginBottom: spacing.md },
   codeCancel: { height: 48, alignItems: "center", justifyContent: "center" },
   altRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   alt: { flex: 1, height: 52, borderRadius: radius.lg, borderWidth: 1, borderColor: "rgba(255,255,255,0.5)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
-  altText: { fontFamily: fonts.bold, fontSize: 15, color: c.onSurfaceInverse },
+  altText: { fontFamily: fonts.bold, fontSize: 15, color: c.onOverlay },
   error: { fontFamily: fonts.medium, color: c.onError, backgroundColor: c.error, padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.md },
 }));

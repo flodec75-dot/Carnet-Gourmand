@@ -41,4 +41,4 @@ export type PlanEntry = {
   category?: string | null;
 };
 
-export type User = { user_id: string; email: string; name?: string; picture?: string };
+export type User = { user_id: string; email: string; name?: string; picture?: string | null };

@@ -6,6 +6,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { fonts } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
 import { useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 export default function TabsLayout() {
   const { colors } = useTheme();
@@ -15,19 +16,19 @@ export default function TabsLayout() {
       <NativeTabs tintColor={colors.brandPrimary}>
         <NativeTabs.Trigger name="index">
           <NativeTabs.Trigger.Icon sf="book.fill" />
-          <NativeTabs.Trigger.Label>Recettes</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{t("Recettes")}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="import">
           <NativeTabs.Trigger.Icon sf="plus.circle.fill" />
-          <NativeTabs.Trigger.Label>Importer</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{t("Importer")}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="plan">
           <NativeTabs.Trigger.Icon sf="calendar" />
-          <NativeTabs.Trigger.Label>Planning</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{t("Planning")}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="shopping">
           <NativeTabs.Trigger.Icon sf="cart.fill" />
-          <NativeTabs.Trigger.Label>Courses</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{t("Courses")}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
       </NativeTabs>
     );
@@ -51,7 +52,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Recettes",
+          title: t("Recettes"),
           tabBarButtonTestID: "tab-recipes",
           tabBarIcon: ({ color, size }) => <Feather name="book-open" color={color} size={size} />,
         }}
@@ -59,7 +60,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="import"
         options={{
-          title: "Importer",
+          title: t("Importer"),
           tabBarButtonTestID: "tab-import",
           tabBarIcon: ({ color, size }) => <Feather name="plus-circle" color={color} size={size} />,
         }}
@@ -67,7 +68,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="plan"
         options={{
-          title: "Planning",
+          title: t("Planning"),
           tabBarButtonTestID: "tab-plan",
           tabBarIcon: ({ color, size }) => <Feather name="calendar" color={color} size={size} />,
         }}
@@ -75,7 +76,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="shopping"
         options={{
-          title: "Courses",
+          title: t("Courses"),
           tabBarButtonTestID: "tab-shopping",
           tabBarIcon: ({ color, size }) => <Feather name="shopping-cart" color={color} size={size} />,
         }}

@@ -9,6 +9,7 @@ import { BASE_URL } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 export default function LoginEmailScreen() {
   const insets = useSafeAreaInsets();
@@ -39,11 +40,11 @@ export default function LoginEmailScreen() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const d = data?.detail;
-        throw new Error(typeof d === "string" ? d : Array.isArray(d) ? "Vérifiez les champs (mot de passe : 8 caractères minimum)." : "Connexion impossible.");
+        throw new Error(typeof d === "string" ? t(d) : Array.isArray(d) ? t("Vérifiez les champs (mot de passe : 8 caractères minimum).") : t("Connexion impossible."));
       }
       await signInWithSession(data.session_token, data.user);
     } catch (e: any) {
-      setError(e?.message === "Network request failed" ? "Pas de connexion internet." : e?.message || "Connexion impossible.");
+      setError(e?.message === "Network request failed" ? t("Pas de connexion internet.") : e?.message || t("Connexion impossible."));
       setBusy(false);
     }
   };
@@ -58,24 +59,24 @@ export default function LoginEmailScreen() {
         <Pressable testID="email-back-button" onPress={() => (router.canGoBack() ? router.back() : router.replace("/login"))} style={styles.back}>
           <Feather name="arrow-left" size={22} color={colors.onSurface} />
         </Pressable>
-        <Text style={styles.title} testID="email-title">{mode === "login" ? "Connexion" : "Créer un compte"}</Text>
+        <Text style={styles.title} testID="email-title">{mode === "login" ? t("Connexion") : t("Créer un compte")}</Text>
 
         <View style={styles.segment}>
           {(["login", "register"] as const).map((m) => (
             <Pressable key={m} testID={`email-mode-${m}`} onPress={() => { setMode(m); setError(null); }} style={[styles.segBtn, mode === m && styles.segActive]}>
-              <Text style={[styles.segText, mode === m && styles.segTextActive]}>{m === "login" ? "J’ai un compte" : "Nouveau compte"}</Text>
+              <Text style={[styles.segText, mode === m && styles.segTextActive]}>{m === "login" ? t("J’ai un compte") : t("Nouveau compte")}</Text>
             </Pressable>
           ))}
         </View>
 
         {mode === "register" && (
-          <TextInput testID="email-name-input" value={name} onChangeText={setName} placeholder="Votre prénom" placeholderTextColor={colors.muted} autoComplete="name" style={styles.input} />
+          <TextInput testID="email-name-input" value={name} onChangeText={setName} placeholder={t("Votre prénom")} placeholderTextColor={colors.muted} autoComplete="name" style={styles.input} />
         )}
         <TextInput
           testID="email-input"
           value={email}
           onChangeText={setEmail}
-          placeholder="Adresse e-mail"
+          placeholder={t("Adresse e-mail")}
           placeholderTextColor={colors.muted}
           keyboardType="email-address"
           autoCapitalize="none"
@@ -88,7 +89,7 @@ export default function LoginEmailScreen() {
             testID="password-input"
             value={password}
             onChangeText={setPassword}
-            placeholder={mode === "register" ? "Mot de passe (8 caractères min.)" : "Mot de passe"}
+            placeholder={mode === "register" ? t("Mot de passe (8 caractères min.)") : t("Mot de passe")}
             placeholderTextColor={colors.muted}
             secureTextEntry={!showPw}
             autoCapitalize="none"
@@ -106,12 +107,12 @@ export default function LoginEmailScreen() {
 
         {mode === "login" && (
           <Pressable testID="email-forgot-button" onPress={() => router.push("/login-reset")} style={styles.forgot}>
-            <Text style={styles.forgotText}>Mot de passe oublié ?</Text>
+            <Text style={styles.forgotText}>{t("Mot de passe oublié ?")}</Text>
           </Pressable>
         )}
 
         <Pressable testID="email-submit-button" onPress={submit} disabled={!valid || busy} style={[styles.primary, (!valid || busy) && { opacity: 0.5 }]}>
-          {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>{mode === "login" ? "Se connecter" : "Créer mon compte"}</Text>}
+          {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>{mode === "login" ? t("Se connecter") : t("Créer mon compte")}</Text>}
         </Pressable>
       </KeyboardAwareScrollView>
     </View>

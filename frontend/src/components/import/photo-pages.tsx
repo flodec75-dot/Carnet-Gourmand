@@ -6,6 +6,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { move } from "@/src/utils/list";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 type Props = { photos: ImagePickerAsset[]; onChange: (photos: ImagePickerAsset[]) => void };
 
@@ -18,11 +19,11 @@ export function PhotoPages({ photos, onChange }: Props) {
       {photos.map((photo, i) => (
         <View key={`${photo.uri}-${i}`} style={styles.card} testID={`import-photo-${i}`}>
           <Image source={{ uri: photo.uri }} style={styles.image} contentFit="cover" />
-          <Text style={styles.number}>Page {i + 1}</Text>
+          <Text style={styles.number}>{t("Page {n}", { n: i + 1 })}</Text>
           <View style={styles.tools}>
             <Pressable
               testID={`import-photo-left-${i}`}
-              accessibilityLabel={`Avancer la page ${i + 1}`}
+              accessibilityLabel={t("Avancer la page {n}", { n: i + 1 })}
               disabled={i === 0}
               onPress={() => onChange(move(photos, i, -1))}
               style={[styles.tool, i === 0 && styles.dim]}
@@ -31,7 +32,7 @@ export function PhotoPages({ photos, onChange }: Props) {
             </Pressable>
             <Pressable
               testID={`import-photo-right-${i}`}
-              accessibilityLabel={`Reculer la page ${i + 1}`}
+              accessibilityLabel={t("Reculer la page {n}", { n: i + 1 })}
               disabled={i === photos.length - 1}
               onPress={() => onChange(move(photos, i, 1))}
               style={[styles.tool, i === photos.length - 1 && styles.dim]}
@@ -40,7 +41,7 @@ export function PhotoPages({ photos, onChange }: Props) {
             </Pressable>
             <Pressable
               testID={`import-photo-remove-${i}`}
-              accessibilityLabel={`Retirer la page ${i + 1}`}
+              accessibilityLabel={t("Retirer la page {n}", { n: i + 1 })}
               onPress={() => onChange(photos.filter((_, n) => n !== i))}
               style={styles.tool}
             >

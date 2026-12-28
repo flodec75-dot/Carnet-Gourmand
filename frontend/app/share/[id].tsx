@@ -13,6 +13,7 @@ import { formatMinutes, formatQty, recipeAsText } from "@/src/utils/format";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 import { recipeSections, sectionLabel } from "@/src/utils/sections";
+import { t, tn } from "@/src/i18n";
 
 const MAX_INGREDIENTS = 12;
 
@@ -37,7 +38,7 @@ export default function ShareRecipe() {
       if (!(await Sharing.isAvailableAsync())) throw new Error("unavailable");
       await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: recipe?.title, UTI: "public.png" });
     } catch {
-      setMessage("Impossible de partager l’image. Essayez le partage en texte.");
+      setMessage(t("Impossible de partager l’image. Essayez le partage en texte."));
     } finally {
       setBusy(false);
     }
@@ -50,13 +51,13 @@ export default function ShareRecipe() {
     try {
       if (Platform.OS === "web" && typeof navigator !== "undefined" && !navigator.share) {
         await navigator.clipboard.writeText(text);
-        setMessage("Recette copiée dans le presse-papiers.");
+        setMessage(t("Recette copiée dans le presse-papiers."));
         return;
       }
       await Share.share({ message: text, title: recipe.title });
-      if (Platform.OS === "web") setMessage("Recette partagée.");
+      if (Platform.OS === "web") setMessage(t("Recette partagée."));
     } catch {
-      setMessage("Le partage a été annulé.");
+      setMessage(t("Le partage a été annulé."));
     }
   };
 
@@ -80,7 +81,7 @@ export default function ShareRecipe() {
         <Pressable testID="share-close-button" onPress={goBack} style={styles.headerBtn} hitSlop={6}>
           <Feather name="x" size={22} color={colors.onSurface} />
         </Pressable>
-        <Text style={styles.headerTitle}>Partager</Text>
+        <Text style={styles.headerTitle}>{t("Partager")}</Text>
         <View style={styles.headerBtn} />
       </View>
 
@@ -88,11 +89,11 @@ export default function ShareRecipe() {
         <View ref={cardRef} collapsable={false} style={styles.card} testID="share-card">
           <Image source={recipeImageSource(recipe.image_url, recipe.category)} style={styles.cardImage} contentFit="cover" />
           <View style={styles.cardBody}>
-            <Text style={styles.cardCat}>{recipe.category.toUpperCase()}</Text>
+            <Text style={styles.cardCat}>{t(recipe.category).toUpperCase()}</Text>
             <Text style={styles.cardTitle}>{recipe.title}</Text>
             <View style={styles.metaRow}>
               <Feather name="users" size={14} color={colors.brandPrimary} />
-              <Text style={styles.meta}>{recipe.servings} pers.</Text>
+              <Text style={styles.meta}>{recipe.servings} {t("pers.")}</Text>
               {time && (
                 <>
                   <Feather name="clock" size={14} color={colors.brandPrimary} />
@@ -100,10 +101,10 @@ export default function ShareRecipe() {
                 </>
               )}
               <Feather name="list" size={14} color={colors.brandPrimary} />
-              <Text style={styles.meta}>{recipe.steps.length} étapes</Text>
+              <Text style={styles.meta}>{tn(recipe.steps.length, "{n} étape", "{n} étapes")}</Text>
             </View>
             <View style={styles.divider} />
-            <Text style={styles.cardSection}>Ingrédients</Text>
+            <Text style={styles.cardSection}>{t("Ingrédients")}</Text>
             {shown.map((ing, i) => (
               <View key={i}>
                 {sections.length > 1 && ing.part && <Text style={styles.part}>{ing.part}</Text>}
@@ -113,7 +114,7 @@ export default function ShareRecipe() {
                 </View>
               </View>
             ))}
-            {more > 0 && <Text style={styles.more}>+ {more} autres ingrédients</Text>}
+            {more > 0 && <Text style={styles.more}>{tn(more, "+ {n} autre ingrédient", "+ {n} autres ingrédients")}</Text>}
             <View style={styles.brand}>
               <Feather name="book-open" size={14} color={colors.muted} />
               <Text style={styles.brandText}>Carnet Gourmand</Text>
@@ -135,14 +136,14 @@ export default function ShareRecipe() {
             ) : (
               <>
                 <Feather name="image" size={18} color={colors.onBrandPrimary} />
-                <Text style={styles.primaryText}>Partager la fiche</Text>
+                <Text style={styles.primaryText}>{t("Partager la fiche")}</Text>
               </>
             )}
           </Pressable>
         )}
         <Pressable testID="share-text-button" onPress={shareText} style={canShareImage ? styles.secondary : styles.primary}>
           <Feather name="type" size={18} color={canShareImage ? colors.onSurface : colors.onBrandPrimary} />
-          <Text style={canShareImage ? styles.secondaryText : styles.primaryText}>Partager en texte</Text>
+          <Text style={canShareImage ? styles.secondaryText : styles.primaryText}>{t("Partager en texte")}</Text>
         </Pressable>
       </View>
     </View>
@@ -157,7 +158,7 @@ const useStyles = makeStyles((c) => ({
   headerTitle: { fontFamily: fonts.displayBold, fontSize: 24, color: c.onSurface },
   scroll: { padding: spacing.xl },
   card: { backgroundColor: c.surface, borderRadius: radius.lg, overflow: "hidden" },
-  cardImage: { width: "100%", aspectRatio: 4 / 3, backgroundColor: c.surfaceInverse },
+  cardImage: { width: "100%", aspectRatio: 4 / 3, backgroundColor: c.overlay },
   cardBody: { padding: spacing.xl },
   cardCat: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1.6, color: c.brandPrimary },
   cardTitle: { fontFamily: fonts.displayBold, fontSize: 32, lineHeight: 34, color: c.onSurface, marginTop: spacing.xs },

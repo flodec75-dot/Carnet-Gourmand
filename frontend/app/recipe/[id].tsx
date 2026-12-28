@@ -9,6 +9,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { Recipe, api, uploadRecipePhoto } from "@/src/api";
 import { formatMinutes } from "@/src/utils/format";
 import { CategoryChips } from "@/src/components/category-chips";
+import type { PickedPhoto } from "@/src/components/crop-modal";
 import { DeleteDialog } from "@/src/components/recipe/delete-dialog";
 import { RecipeHero } from "@/src/components/recipe/recipe-hero";
 import { RecipeNotes } from "@/src/components/recipe/recipe-notes";
@@ -20,6 +21,7 @@ import { prepareImage } from "@/src/utils/image";
 import { recipeSections } from "@/src/utils/sections";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t, tn } from "@/src/i18n";
 
 export default function RecipeDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -54,11 +56,11 @@ export default function RecipeDetail() {
       qc.setQueryData(["recipe", id], r);
       qc.invalidateQueries({ queryKey: ["recipes"] });
     },
-    onError: (e: Error) => setActionError(e.message || "La modification a échoué."),
+    onError: (e: Error) => setActionError(e.message || t("La modification a échoué.")),
   });
 
   const photo = useMutation({
-    mutationFn: async (a: { uri: string; fileName?: string | null; mimeType?: string | null; width?: number; height?: number }) =>
+    mutationFn: async (a: PickedPhoto) =>
       uploadRecipePhoto(id, await prepareImage(a)),
     onMutate: () => setActionError(null),
     onSuccess: (r) => {
@@ -68,7 +70,7 @@ export default function RecipeDetail() {
     },
     onError: (e: Error) => {
       setPhotoOpen(false);
-      setActionError(e.message || "L'envoi de la photo a échoué.");
+      setActionError(e.message || t("L'envoi de la photo a échoué."));
     },
   });
 
@@ -76,9 +78,9 @@ export default function RecipeDetail() {
     mutationFn: (s: number) => api<{ added: number }>(`/shopping/from-recipe/${id}`, { method: "POST", body: { servings: s } }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["shopping"] });
-      setNotice(`${r.added} ingrédient${r.added > 1 ? "s" : ""} ajouté${r.added > 1 ? "s" : ""} à vos courses.`);
+      setNotice(tn(r.added, "{n} ingrédient ajouté à vos courses.", "{n} ingrédients ajoutés à vos courses."));
     },
-    onError: (e: Error) => setActionError(e.message || "Impossible d'ajouter aux courses."),
+    onError: (e: Error) => setActionError(e.message || t("Impossible d'ajouter aux courses.")),
   });
 
   const remove = useMutation({
@@ -90,7 +92,7 @@ export default function RecipeDetail() {
     },
     onError: (e: Error) => {
       setConfirmDelete(false);
-      setActionError(e.message || "La suppression a échoué.");
+      setActionError(e.message || t("La suppression a échoué."));
     },
   });
 
@@ -99,9 +101,9 @@ export default function RecipeDetail() {
       <View style={[styles.root, styles.center]}>
         {isError ? (
           <View style={styles.center} testID="recipe-error">
-            <Text style={styles.body}>Impossible de charger la recette.</Text>
+            <Text style={styles.body}>{t("Impossible de charger la recette.")}</Text>
             <Pressable testID="recipe-retry-button" style={styles.smallBtn} onPress={() => refetch()}>
-              <Text style={styles.smallBtnText}>Réessayer</Text>
+              <Text style={styles.smallBtnText}>{t("Réessayer")}</Text>
             </Pressable>
           </View>
         ) : (
@@ -115,13 +117,13 @@ export default function RecipeDetail() {
   const factor = current / (recipe.servings || 1);
   const onShopping = () => {
     setNotice(null);
-    if (sub.statusLoading) return setNotice("Vérification de votre abonnement… réessayez dans un instant.");
+    if (sub.statusLoading) return setNotice(t("Vérification de votre abonnement… réessayez dans un instant."));
     if (!sub.isSubscribed) return router.push("/paywall");
     shopping.mutate(current);
   };
   const meta = [
-    { icon: "clock" as const, label: "Préparation", value: formatMinutes(recipe.prep_time) },
-    { icon: "thermometer" as const, label: "Cuisson", value: formatMinutes(recipe.cook_time) },
+    { icon: "clock" as const, label: t("Préparation"), value: formatMinutes(recipe.prep_time) },
+    { icon: "thermometer" as const, label: t("Cuisson"), value: formatMinutes(recipe.cook_time) },
   ].filter((m) => m.value);
 
   return (
@@ -162,12 +164,12 @@ export default function RecipeDetail() {
             </View>
           )}
 
-          <Text style={styles.sectionLabel}>Catégorie</Text>
+          <Text style={styles.sectionLabel}>{t("Catégorie")}</Text>
           <CategoryChips value={recipe.category} onChange={(category) => update.mutate({ category })} testIDPrefix="recipe-category" />
 
           <RecipePages sections={recipeSections(recipe)} factor={factor} servings={current} onServings={setServings} />
 
-          <Text style={[styles.sectionTitle, { marginTop: spacing.xxl }]}>Mes notes</Text>
+          <Text style={[styles.sectionTitle, { marginTop: spacing.xxl }]}>{t("Mes notes")}</Text>
           <RecipeNotes
             notes={recipe.notes ?? ""}
             saving={update.isPending}
@@ -185,7 +187,7 @@ export default function RecipeDetail() {
 
           <Pressable testID="recipe-delete-button" style={styles.deleteBtn} onPress={() => setConfirmDelete(true)}>
             <Feather name="trash-2" size={16} color={colors.error} />
-            <Text style={styles.deleteText}>Supprimer la recette</Text>
+            <Text style={styles.deleteText}>{t("Supprimer la recette")}</Text>
           </Pressable>
         </View>
       </KeyboardAwareScrollView>
@@ -221,7 +223,7 @@ export default function RecipeDetail() {
             style={({ pressed }) => [styles.cookBtn, { flex: 1 }, pressed && { opacity: 0.85 }]}
           >
             <Feather name="play" size={18} color={colors.onBrandPrimary} />
-            <Text style={styles.cookText}>Cuisiner</Text>
+            <Text style={styles.cookText}>{t("Cuisiner")}</Text>
           </Pressable>
         </View>
       </View>
@@ -236,7 +238,7 @@ export default function RecipeDetail() {
         }}
       />
 
-      <PhotoSheet visible={photoOpen} uploading={photo.isPending} onClose={() => setPhotoOpen(false)} onPicked={(a) => photo.mutate(a)} />
+      <PhotoSheet title={t("Photo de la recette")} visible={photoOpen} uploading={photo.isPending} onClose={() => setPhotoOpen(false)} onPicked={(a) => photo.mutate(a)} />
 
       <DeleteDialog
         visible={confirmDelete}

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text } from "react-native";
 import { CATEGORIES } from "@/src/constants";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 type Props = { value: string; onChange: (category: string) => void; testIDPrefix: string };
 
@@ -20,7 +21,7 @@ export function CategoryChips({ value, onChange, testIDPrefix }: Props) {
             onPress={() => !active && onChange(cat)}
             style={[styles.chip, active && styles.chipActive]}
           >
-            <Text style={[styles.chipText, active && styles.chipTextActive]}>{cat}</Text>
+            <Text style={[styles.chipText, active && styles.chipTextActive]}>{t(cat)}</Text>
           </Pressable>
         );
       })}

@@ -1,4 +1,4 @@
-"""Photo d'une recette : envoi vers le stockage et remplacement de l'ancienne."""
+"""Photos de recette et de profil : envoi vers le stockage et remplacement de l'ancienne."""
 
 import logging
 import uuid
@@ -8,7 +8,7 @@ from typing import Optional
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from config import PHOTOS_PER_DAY, STORED_PHOTO_SIDE
+from config import PHOTOS_PER_DAY, PROFILE_PHOTO_SIDE, STORED_PHOTO_SIDE
 from database import db
 from models.recipe import Recipe
 from services.images import prepare_image
@@ -35,9 +35,10 @@ async def discard_photo(user: dict, image_url: Optional[str]) -> None:
             logger.warning("photo delete failed: %s", exc)
 
 
-async def set_recipe_photo(user: dict, recipe_id: str, raw: bytes, filename: Optional[str]):
+async def store_photo(user: dict, raw: bytes, filename: Optional[str], side: int) -> str:
+    """Enregistre une photo et renvoie son adresse dans l'app."""
     await rate_limit(f"photo:day:{user['user_id']}", PHOTOS_PER_DAY, 86400, "Trop de photos envoyées aujourd'hui. Réessayez demain.")
-    data = await prepare_image(raw, STORED_PHOTO_SIDE, "WEBP")
+    data = await prepare_image(raw, side, "WEBP")
     path = f"{APP_NAME}/uploads/{user['user_id']}/{uuid.uuid4()}.webp"
     try:
         await run_in_threadpool(put_object, path, data, "image/webp")
@@ -49,6 +50,18 @@ async def set_recipe_photo(user: dict, recipe_id: str, raw: bytes, filename: Opt
         "original_filename": filename, "content_type": "image/webp", "size": len(data),
         "is_deleted": False, "created_at": datetime.now(timezone.utc).isoformat(),
     })
+    return f"{FILES_PREFIX}{path}"
+
+
+async def set_recipe_photo(user: dict, recipe_id: str, raw: bytes, filename: Optional[str]):
+    url = await store_photo(user, raw, filename, STORED_PHOTO_SIDE)
     await discard_photo(user, (await get_owned(recipe_id, user)).get("image_url"))
-    await db.recipes.update_one({"recipe_id": recipe_id}, {"$set": {"image_url": f"{FILES_PREFIX}{path}"}})
+    await db.recipes.update_one({"recipe_id": recipe_id}, {"$set": {"image_url": url}})
     return Recipe(**await get_owned(recipe_id, user)).model_dump()
+
+
+async def set_profile_photo(user: dict, raw: Optional[bytes], filename: Optional[str] = None) -> None:
+    """Change la photo de profil, ou la retire si `raw` vaut None."""
+    url = await store_photo(user, raw, filename, PROFILE_PHOTO_SIDE) if raw is not None else None
+    await discard_photo(user, user.get("picture"))
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"picture": url}})

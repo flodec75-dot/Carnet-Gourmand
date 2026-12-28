@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@react-native-vector-icons/feather";
 
 import { fonts, spacing } from "@/src/fonts";
+import { t } from "@/src/i18n";
 
 export type CapturedPhoto = { uri: string; width: number; height: number; mimeType: string; fileName: string };
 
@@ -43,7 +44,7 @@ export function CameraModal({ visible, onClose, onCapture, count }: Props) {
       onCapture({ uri: p.uri, width: p.width, height: p.height, mimeType: "image/jpeg", fileName: "photo.jpg" });
     } catch (e: any) {
       console.warn("[camera] capture failed", e);
-      setError("La photo n'a pas pu être prise. Réessayez.");
+      setError(t("La photo n'a pas pu être prise. Réessayez."));
     } finally {
       setBusy(false);
     }
@@ -70,7 +71,7 @@ export function CameraModal({ visible, onClose, onCapture, count }: Props) {
           </Pressable>
           {!!count && (
             <Pressable testID="camera-done-button" onPress={onClose} disabled={busy} style={styles.done}>
-              <Text style={styles.doneText}>Terminé ({count})</Text>
+              <Text style={styles.doneText}>{t("Terminé")} ({count})</Text>
             </Pressable>
           )}
         </View>

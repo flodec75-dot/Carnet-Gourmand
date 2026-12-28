@@ -6,40 +6,50 @@ import { Feather } from "@react-native-vector-icons/feather";
 
 import { fonts, radius, spacing } from "@/src/fonts";
 import { CameraModal } from "@/src/components/camera-modal";
+import { CropModal, type PickedPhoto } from "@/src/components/crop-modal";
 import { useCameraPermission } from "@/src/hooks/use-camera-permission";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 type Props = {
   visible: boolean;
   uploading: boolean;
   onClose: () => void;
-  onPicked: (asset: ImagePicker.ImagePickerAsset) => void;
+  /** Reçoit la photo une fois recadrée. */
+  onPicked: (photo: PickedPhoto) => void;
+  title: string;
+  /** Cadre rond, pour la photo de profil. */
+  round?: boolean;
+  /** Affiche « Retirer la photo ». */
+  onRemove?: () => void;
+  error?: string | null;
 };
 
-/** Bottom sheet to take or pick the recipe's photo, with the camera permission flow. */
-export function PhotoSheet({ visible, uploading, onClose, onPicked }: Props) {
+/** Fenêtre pour prendre ou choisir une photo, puis la recadrer. Gère l'autorisation de l'appareil photo. */
+export function PhotoSheet({ visible, uploading, onClose, onPicked, title, round, onRemove, error }: Props) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
   const [pickError, setPickError] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [toCrop, setToCrop] = useState<PickedPhoto | null>(null);
 
   const close = () => {
     camera.dismiss();
     setPickError(null);
     onClose();
   };
-  const run = async (fn: () => Promise<ImagePicker.ImagePickerResult>, what: string) => {
+  const run = async (fn: () => Promise<ImagePicker.ImagePickerResult>) => {
     setPickError(null);
     // iOS cannot present the system picker on top of an open RN Modal: hide the sheet first.
     setHidden(true);
     await new Promise((r) => setTimeout(r, Platform.OS === "ios" ? 450 : 50));
     try {
       const res = await fn();
-      if (!res.canceled) onPicked(res.assets[0]);
+      if (!res.canceled) setToCrop(res.assets[0]);
     } catch (e: any) {
       console.warn("[photo] picker failed", e);
-      setPickError(`Impossible d'ouvrir ${what}. ${e?.message ?? ""}`);
+      setPickError(`${t("Impossible d'ouvrir la galerie.")} ${e?.message ?? ""}`);
     } finally {
       setHidden(false);
     }
@@ -52,58 +62,64 @@ export function PhotoSheet({ visible, uploading, onClose, onPicked }: Props) {
   };
   const camera = useCameraPermission(launchCamera);
   const takePhoto = () => (Platform.OS === "web" ? pick() : camera.open());
-  const pick = () => run(() => ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ["images"] }), "la galerie");
+  const pick = () => run(() => ImagePicker.launchImageLibraryAsync({ quality: 0.8, mediaTypes: ["images"] }));
 
   return (
     <>
-      <Modal visible={visible && !hidden && !showCamera} transparent animationType="fade" onRequestClose={close}>
+      <Modal visible={visible && !hidden && !showCamera && !toCrop} transparent animationType="fade" onRequestClose={close}>
         <Pressable style={styles.backdrop} onPress={uploading ? undefined : close}>
           <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl }]} testID="photo-sheet">
-            <Text style={styles.title}>Photo de la recette</Text>
+            <Text style={styles.title}>{title}</Text>
             {uploading ? (
               <View style={styles.uploading} testID="photo-uploading">
                 <ActivityIndicator color={colors.brandPrimary} />
-                <Text style={styles.body}>Envoi de la photo…</Text>
+                <Text style={styles.body}>{t("Envoi de la photo…")}</Text>
               </View>
             ) : camera.state === "explain" ? (
               <View testID="photo-camera-explain">
-                <Text style={styles.body}>Autorisez l’appareil photo pour photographier votre plat.</Text>
+                <Text style={styles.body}>{t("Autorisez l’appareil photo pour prendre une photo.")}</Text>
                 <Pressable testID="photo-camera-allow" style={styles.primary} onPress={camera.request}>
-                  <Text style={styles.primaryText}>Autoriser</Text>
+                  <Text style={styles.primaryText}>{t("Autoriser")}</Text>
                 </Pressable>
                 <Pressable testID="photo-camera-later" style={styles.option} onPress={camera.dismiss}>
-                  <Text style={styles.optionText}>Plus tard</Text>
+                  <Text style={styles.optionText}>{t("Plus tard")}</Text>
                 </Pressable>
               </View>
             ) : camera.state === "blocked" ? (
               <View testID="photo-camera-blocked">
                 <Text style={styles.body}>
-                  L’accès à l’appareil photo est désactivé. Activez-le dans les réglages, ou choisissez une photo de votre galerie.
+                  {t("L’accès à l’appareil photo est désactivé. Activez-le dans les réglages, ou choisissez une photo de votre galerie.")}
                 </Text>
                 <Pressable testID="photo-open-settings" style={styles.primary} onPress={() => Linking.openSettings()}>
-                  <Text style={styles.primaryText}>Ouvrir les réglages</Text>
+                  <Text style={styles.primaryText}>{t("Ouvrir les réglages")}</Text>
                 </Pressable>
                 <Pressable testID="photo-blocked-gallery" style={styles.option} onPress={pick}>
-                  <Text style={styles.optionText}>Choisir dans la galerie</Text>
+                  <Text style={styles.optionText}>{t("Choisir dans la galerie")}</Text>
                 </Pressable>
               </View>
             ) : (
               <View>
-                {pickError && (
+                {(pickError || error) && (
                   <Text style={[styles.body, { color: colors.error }]} testID="photo-pick-error">
-                    {pickError}
+                    {pickError || error}
                   </Text>
                 )}
                 <Pressable testID="photo-take-button" style={styles.row} onPress={takePhoto}>
                   <Feather name="camera" size={20} color={colors.brandPrimary} />
-                  <Text style={styles.rowText}>Prendre une photo</Text>
+                  <Text style={styles.rowText}>{t("Prendre une photo")}</Text>
                 </Pressable>
                 <Pressable testID="photo-pick-button" style={styles.row} onPress={pick}>
                   <Feather name="image" size={20} color={colors.brandPrimary} />
-                  <Text style={styles.rowText}>Choisir dans la galerie</Text>
+                  <Text style={styles.rowText}>{t("Choisir dans la galerie")}</Text>
                 </Pressable>
+                {onRemove && (
+                  <Pressable testID="photo-remove-button" style={styles.row} onPress={onRemove}>
+                    <Feather name="trash-2" size={20} color={colors.error} />
+                    <Text style={[styles.rowText, { color: colors.error }]}>{t("Retirer la photo")}</Text>
+                  </Pressable>
+                )}
                 <Pressable testID="photo-cancel-button" style={styles.option} onPress={close}>
-                  <Text style={styles.optionText}>Annuler</Text>
+                  <Text style={styles.optionText}>{t("Annuler")}</Text>
                 </Pressable>
               </View>
             )}
@@ -115,7 +131,16 @@ export function PhotoSheet({ visible, uploading, onClose, onPicked }: Props) {
         onClose={() => setShowCamera(false)}
         onCapture={(p) => {
           setShowCamera(false);
-          onPicked(p as ImagePicker.ImagePickerAsset);
+          setToCrop(p);
+        }}
+      />
+      <CropModal
+        photo={visible ? toCrop : null}
+        round={round}
+        onCancel={() => setToCrop(null)}
+        onDone={(cropped) => {
+          setToCrop(null);
+          onPicked(cropped);
         }}
       />
     </>

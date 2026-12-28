@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
 
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 type Props = { notes: string; saving: boolean; onSave: (notes: string, onSaved: () => void) => void };
 
@@ -18,7 +19,7 @@ export function RecipeNotes({ notes, saving, onSave }: Props) {
         value={draft ?? notes}
         onChangeText={setDraft}
         multiline
-        placeholder="Astuces, variantes, temps de four chez vous…"
+        placeholder={t("Astuces, variantes, temps de four chez vous…")}
         placeholderTextColor={colors.muted}
         style={styles.notes}
       />
@@ -29,7 +30,7 @@ export function RecipeNotes({ notes, saving, onSave }: Props) {
           disabled={saving}
           style={styles.notesSave}
         >
-          {saving ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.smallBtnText}>Enregistrer la note</Text>}
+          {saving ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.smallBtnText}>{t("Enregistrer la note")}</Text>}
         </Pressable>
       )}
     </View>

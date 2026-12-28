@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, Pressable, Text, View } from "react-native";
 import { api } from "@/src/api";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 /** Lien « Supprimer mon compte » et sa confirmation. */
 export function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
@@ -21,7 +22,7 @@ export function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
       setOpen(false);
       onDeleted();
     } catch (e: any) {
-      setError(e?.message || "La suppression a échoué. Réessayez.");
+      setError(e?.message || t("La suppression a échoué. Réessayez."));
     } finally {
       setBusy(false);
     }
@@ -37,15 +38,15 @@ export function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
         }}
         style={styles.link}
       >
-        <Text style={styles.linkText}>Supprimer mon compte</Text>
+        <Text style={styles.linkText}>{t("Supprimer mon compte")}</Text>
       </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.backdrop}>
           <View style={styles.dialog} testID="delete-account-dialog">
-            <Text style={styles.title}>Supprimer votre compte ?</Text>
+            <Text style={styles.title}>{t("Supprimer votre compte ?")}</Text>
             <Text style={styles.body}>
-              Vos recettes, photos, notes, planning et liste de courses seront définitivement effacés. Cette action est irréversible.
+              {t("Vos recettes, photos, notes, planning et liste de courses seront définitivement effacés. Cette action est irréversible.")}
             </Text>
             {error && (
               <Text style={styles.error} testID="delete-account-error">
@@ -53,10 +54,10 @@ export function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
               </Text>
             )}
             <Pressable testID="delete-account-confirm" onPress={remove} disabled={busy} style={styles.danger}>
-              {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.dangerText}>Supprimer définitivement</Text>}
+              {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.dangerText}>{t("Supprimer définitivement")}</Text>}
             </Pressable>
             <Pressable testID="delete-account-cancel" onPress={() => setOpen(false)} disabled={busy} style={styles.cancel}>
-              <Text style={styles.cancelText}>Annuler</Text>
+              <Text style={styles.cancelText}>{t("Annuler")}</Text>
             </Pressable>
           </View>
         </View>

@@ -1,6 +1,8 @@
 """Données reçues par les routes de connexion."""
 
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints
 
 
 class RegisterIn(BaseModel):
@@ -31,3 +33,7 @@ class GoogleClaimIn(BaseModel):
 
 class GoogleTokenIn(BaseModel):
     id_token: str = Field(..., max_length=5000)
+
+
+class ProfileIn(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]

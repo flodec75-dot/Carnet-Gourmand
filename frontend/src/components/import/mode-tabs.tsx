@@ -3,6 +3,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 export type ImportMode = "url" | "text" | "photo";
 const MODES: { key: ImportMode; label: string; icon: "link" | "file-text" | "camera" }[] = [
@@ -27,7 +28,7 @@ export function ModeTabs({ value, onChange }: { value: ImportMode; onChange: (mo
             style={[styles.segItem, active && styles.segItemActive]}
           >
             <Feather name={m.icon} size={16} color={active ? colors.onSurfaceInverse : colors.onSurfaceTertiary} />
-            <Text style={[styles.segText, active && styles.segTextActive]}>{m.label}</Text>
+            <Text style={[styles.segText, active && styles.segTextActive]}>{t(m.label)}</Text>
           </Pressable>
         );
       })}

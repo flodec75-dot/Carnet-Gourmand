@@ -4,6 +4,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { IngDraft, newIngredient } from "@/src/components/edit/draft";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 type Props = { items: IngDraft[]; onChange: (items: IngDraft[]) => void; testIDPrefix?: string };
 
@@ -23,7 +24,7 @@ export function IngredientsEditor({ items, onChange, testIDPrefix = "edit" }: Pr
             onChangeText={(t) => set(ing.key, "quantity", t)}
             style={[styles.input, styles.qty]}
             keyboardType="decimal-pad"
-            placeholder="Qté"
+            placeholder={t("Qté")}
             placeholderTextColor={colors.muted}
           />
           <TextInput
@@ -31,7 +32,7 @@ export function IngredientsEditor({ items, onChange, testIDPrefix = "edit" }: Pr
             value={ing.unit}
             onChangeText={(t) => set(ing.key, "unit", t)}
             style={[styles.input, styles.unit]}
-            placeholder="Unité"
+            placeholder={t("Unité")}
             placeholderTextColor={colors.muted}
           />
           <TextInput
@@ -39,7 +40,7 @@ export function IngredientsEditor({ items, onChange, testIDPrefix = "edit" }: Pr
             value={ing.name}
             onChangeText={(t) => set(ing.key, "name", t)}
             style={[styles.input, styles.flex1, styles.shrink]}
-            placeholder="Ingrédient"
+            placeholder={t("Ingrédient")}
             placeholderTextColor={colors.muted}
           />
           <Pressable
@@ -58,7 +59,7 @@ export function IngredientsEditor({ items, onChange, testIDPrefix = "edit" }: Pr
         style={styles.addBtn}
       >
         <Feather name="plus" size={18} color={colors.brandPrimary} />
-        <Text style={styles.addText}>Ajouter un ingrédient</Text>
+        <Text style={styles.addText}>{t("Ajouter un ingrédient")}</Text>
       </Pressable>
     </View>
   );

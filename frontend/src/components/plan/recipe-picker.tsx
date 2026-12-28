@@ -8,6 +8,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { Recipe, api, recipeImageSource } from "@/src/api";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 type Props = { visible: boolean; busy: boolean; onClose: () => void; onPick: (recipe: Recipe) => void };
 
@@ -25,7 +26,7 @@ export function RecipePicker({ visible, busy, onClose, onPick }: Props) {
       <View style={styles.backdrop}>
         <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.md }]} testID="plan-picker">
           <View style={styles.sheetHead}>
-            <Text style={styles.sheetTitle}>Choisir une recette</Text>
+            <Text style={styles.sheetTitle}>{t("Choisir une recette")}</Text>
             <Pressable testID="plan-picker-close" onPress={onClose} style={styles.iconBtn}>
               <Feather name="x" size={22} color={colors.onSurface} />
             </Pressable>
@@ -34,7 +35,7 @@ export function RecipePicker({ visible, busy, onClose, onPick }: Props) {
             testID="plan-picker-search"
             value={q}
             onChangeText={setQ}
-            placeholder="Rechercher"
+            placeholder={t("Rechercher")}
             placeholderTextColor={colors.muted}
             style={styles.search}
           />
@@ -46,7 +47,7 @@ export function RecipePicker({ visible, busy, onClose, onPick }: Props) {
               keyExtractor={(r) => r.recipe_id}
               keyboardShouldPersistTaps="handled"
               style={{ maxHeight: 420 }}
-              ListEmptyComponent={<Text style={[styles.muted, { padding: spacing.lg }]}>Aucune recette.</Text>}
+              ListEmptyComponent={<Text style={[styles.muted, { padding: spacing.lg }]}>{t("Aucune recette.")}</Text>}
               renderItem={({ item }) => (
                 <Pressable testID={`plan-picker-item-${item.recipe_id}`} onPress={() => onPick(item)} style={styles.pickRow}>
                   <Image source={recipeImageSource(item.image_url, item.category)} style={styles.thumb} contentFit="cover" />

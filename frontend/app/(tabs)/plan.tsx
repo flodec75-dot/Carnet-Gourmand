@@ -13,6 +13,7 @@ import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
 import { useSubscription } from "@/src/revenuecat";
 import { makeStyles, useTheme } from "@/src/theme";
+import { locale, t, tn } from "@/src/i18n";
 
 const MEALS = [
   { key: "midi", label: "Midi" },
@@ -60,25 +61,25 @@ export default function PlanScreen() {
     mutationFn: () => api<{ added: number; recipes: number }>("/shopping/from-plan", { method: "POST", body: { start, days: 7 } }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["shopping"] });
-      setNotice(r.recipes ? `${r.added} ingrédients ajoutés à vos courses.` : "Aucun repas planifié cette semaine.");
+      setNotice(r.recipes ? tn(r.added, "{n} ingrédient ajouté à vos courses.", "{n} ingrédients ajoutés à vos courses.") : t("Aucun repas planifié cette semaine."));
     },
     onError: (e: Error) => setNotice(e.message),
   });
 
   const onWeekToShopping = () => {
     setNotice(null);
-    if (sub.statusLoading) return setNotice("Vérification de votre abonnement… réessayez dans un instant.");
+    if (sub.statusLoading) return setNotice(t("Vérification de votre abonnement… réessayez dans un instant."));
     if (!sub.isSubscribed) return router.push("/paywall");
     toShopping.mutate();
   };
 
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  const weekLabel = `${weekStart.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} – ${addDays(weekStart, 6).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}`;
+  const weekLabel = `${weekStart.toLocaleDateString(locale(), { day: "numeric", month: "short" })} – ${addDays(weekStart, 6).toLocaleDateString(locale(), { day: "numeric", month: "short" })}`;
 
   return (
     <View style={styles.root} testID="plan-screen">
       <View style={[styles.header, { paddingTop: insets.top + spacing.lg }]}>
-        <Text style={styles.title}>Planning</Text>
+        <Text style={styles.title}>{t("Planning")}</Text>
         <View style={styles.weekRow}>
           <Pressable testID="plan-prev-week" onPress={() => setWeekStart(addDays(weekStart, -7))} style={styles.weekBtn}>
             <Feather name="chevron-left" size={20} color={colors.onSurface} />
@@ -101,7 +102,7 @@ export default function PlanScreen() {
           ) : (
             <>
               <Feather name="shopping-cart" size={18} color={colors.brandPrimary} />
-              <Text style={styles.shopText}>Ajouter la semaine aux courses</Text>
+              <Text style={styles.shopText}>{t("Ajouter la semaine aux courses")}</Text>
               {!sub.isSubscribed && <Text style={styles.proBadge}>PRO</Text>}
             </>
           )}
@@ -116,9 +117,9 @@ export default function PlanScreen() {
           <ActivityIndicator color={colors.brandPrimary} style={{ marginTop: spacing.xl }} testID="plan-loading" />
         ) : isError ? (
           <View style={styles.center} testID="plan-error">
-            <Text style={styles.muted}>Impossible de charger le planning.</Text>
+            <Text style={styles.muted}>{t("Impossible de charger le planning.")}</Text>
             <Pressable testID="plan-retry-button" onPress={() => refetch()} style={styles.retry}>
-              <Text style={styles.retryText}>Réessayer</Text>
+              <Text style={styles.retryText}>{t("Réessayer")}</Text>
             </Pressable>
           </View>
         ) : (
@@ -131,7 +132,7 @@ export default function PlanScreen() {
                   const list = (entries ?? []).filter((e) => e.date === date && e.meal === m.key);
                   return (
                     <View key={m.key} style={styles.mealRow}>
-                      <Text style={styles.mealLabel}>{m.label}</Text>
+                      <Text style={styles.mealLabel}>{t(m.label)}</Text>
                       <View style={{ flex: 1, gap: spacing.xs }}>
                         {list.map((e) => (
                           <View key={e.entry_id} style={styles.entry} testID={`plan-entry-${e.entry_id}`}>
@@ -159,7 +160,7 @@ export default function PlanScreen() {
                           style={styles.addSlot}
                         >
                           <Feather name="plus" size={16} color={colors.muted} />
-                          <Text style={styles.addSlotText}>Ajouter</Text>
+                          <Text style={styles.addSlotText}>{t("Ajouter")}</Text>
                         </Pressable>
                       </View>
                     </View>
@@ -233,7 +234,7 @@ const useStyles = makeStyles((c) => ({
   today: { color: c.brandPrimary },
   mealRow: { flexDirection: "row", gap: spacing.md, paddingVertical: spacing.xs, borderTopWidth: 1, borderTopColor: c.divider },
   mealLabel: {
-    width: 44,
+    width: 60,
     fontFamily: fonts.bold,
     fontSize: 12,
     letterSpacing: 1,

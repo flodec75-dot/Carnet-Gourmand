@@ -1,4 +1,4 @@
-// Design tokens for this app. Light theme only.Always modify the colors and theme to Dark, Light or Dark and Light according to the design guidelines.
+// Design tokens for this app: a light and a dark theme.
 //
 // The keys match the "color" block of /app/design_guidelines.json. Fill the
 // values from that file (or from the user's brand colors). Keep every key; do
@@ -26,12 +26,13 @@
 // Never call StyleSheet.create with color values at module level; it cannot
 // follow the scheme.
 //
-// To support dark mode later: add `dark` to `themes` with every key filled.
-// Nothing else changes; the device setting takes over automatically.
+// The person picks the theme on the profile screen (src/preferences.ts).
 // Feel free to add as many new colors as you need to support the design guidelines.
 
 import { useMemo } from "react";
-import { Appearance, StyleSheet, useColorScheme } from "react-native";
+import { StyleSheet, useColorScheme } from "react-native";
+
+import { usePreferences } from "@/src/preferences";
 
 export type ColorScheme = "light" | "dark";
 
@@ -48,6 +49,8 @@ const light = {
   onSurfaceTertiary: "#1C1B1A", // text on inputs and chips; also muted text
   surfaceInverse: "#1C1B1A", // tooltips, snackbars, anything popping against the theme
   onSurfaceInverse: "#FAFAF8", // text and icons on the inverse surface
+  overlay: "#1C1B1A", // dark veil over photos, the same in both themes
+  onOverlay: "#FAFAF8", // text and icons on that veil
   muted: "#858482", // subdued text on surface: captions, timestamps, placeholders
 
   // ---------------------------------------------------------------------------
@@ -87,29 +90,47 @@ const light = {
 
 export type ThemeColors = typeof light;
 
-export const defaultScheme = "light" satisfies ColorScheme;
+const dark: ThemeColors = {
+  surface: "#151413",
+  onSurface: "#F3F1EC",
+  surfaceSecondary: "#201E1D",
+  onSurfaceSecondary: "#F3F1EC",
+  surfaceTertiary: "#2B2927",
+  onSurfaceTertiary: "#F3F1EC",
+  surfaceInverse: "#F3F1EC",
+  onSurfaceInverse: "#1C1B1A",
+  overlay: light.overlay,
+  onOverlay: light.onOverlay,
+  muted: "#A3A09A",
+  brand: "#D46B53",
+  onBrand: "#FFFFFF",
+  brandPrimary: "#D46B53",
+  onBrandPrimary: "#FFFFFF",
+  brandSecondary: "#E28C78",
+  onBrandSecondary: "#FFFFFF",
+  brandTertiary: "#3D2822",
+  onBrandTertiary: "#F0A08E",
+  success: "#7DB492",
+  onSuccess: "#151413",
+  warning: "#D99A45",
+  onWarning: "#151413",
+  error: "#D96868",
+  onError: "#FFFFFF",
+  info: "#A3A09A",
+  onInfo: "#151413",
+  border: "#383532",
+  borderStrong: "#4E4A46",
+  divider: "#2E2B29",
+};
 
-export const themes: { light: ThemeColors; dark?: ThemeColors } = { light };
+const themes: Record<ColorScheme, ThemeColors> = { light, dark };
 
-// In-app theme toggle, only after `dark` exists in `themes`. Call
-// setColorScheme("dark"), setColorScheme("light"), or setColorScheme(null) to
-// follow the device. Every useTheme() consumer re-renders. Persisting the
-// choice and re-applying it on launch is the toggle's job.
-export function setColorScheme(scheme: ColorScheme | null) {
-  // RN 0.86 re-reads the device scheme only for the literal "unspecified";
-  // null would pin useColorScheme() to null and the app to light.
-  Appearance.setColorScheme?.(scheme ?? "unspecified");
-}
-
-// Keep native surfaces (alerts, pickers, navigation chrome) on the schemes this
-// app ships: light only forces light; once `dark` exists the device decides.
-// Optional call because react-native-web does not implement it.
-setColorScheme?.(themes.dark ? null : defaultScheme);
-
+/** Thème choisi dans le profil. Suit aussi la langue : tous les écrans se redessinent quand elle change (src/i18n). */
 export function useTheme(): { scheme: ColorScheme; colors: ThemeColors } {
   const system = useColorScheme();
-  const scheme: ColorScheme = (system === "light" || system === "dark") && themes[system] ? system : defaultScheme;
-  return { scheme, colors: themes[scheme] ?? themes.light };
+  const { theme } = usePreferences();
+  const scheme: ColorScheme = theme === "auto" ? (system === "dark" ? "dark" : "light") : theme;
+  return { scheme, colors: themes[scheme] };
 }
 
 // Themed StyleSheet: returns a hook that builds the sheet from the active

@@ -11,6 +11,10 @@ import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
 import { useSubscription } from "@/src/revenuecat";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
+
+/** Titres ajoutés par l'app ; les autres sont des noms de recettes, jamais traduits. */
+const SPECIAL_SECTIONS = ["Divers", "Dans le panier"];
 
 export default function ShoppingScreen() {
   const insets = useSafeAreaInsets();
@@ -22,7 +26,7 @@ export default function ShoppingScreen() {
 
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + spacing.lg }]}>
-      <Text style={styles.title}>Courses</Text>
+      <Text style={styles.title}>{t("Courses")}</Text>
     </View>
   );
 
@@ -43,12 +47,12 @@ export default function ShoppingScreen() {
           <View style={styles.lockIcon}>
             <Feather name="shopping-cart" size={28} color={colors.brandPrimary} />
           </View>
-          <Text style={styles.lockTitle}>Votre liste de courses</Text>
+          <Text style={styles.lockTitle}>{t("Votre liste de courses")}</Text>
           <Text style={styles.muted}>
-            Ajoutez les ingrédients d’une recette ou de toute votre semaine en un geste, cochez-les au supermarché. Réservé aux abonnés Pro.
+            {t("Ajoutez les ingrédients d’une recette ou de toute votre semaine en un geste, cochez-les au supermarché. Réservé aux abonnés Pro.")}
           </Text>
           <Pressable testID="shopping-upgrade-button" onPress={() => router.push("/paywall")} style={styles.primary}>
-            <Text style={styles.primaryText}>Découvrir Pro</Text>
+            <Text style={styles.primaryText}>{t("Découvrir Pro")}</Text>
           </Pressable>
         </View>
       </View>
@@ -65,7 +69,7 @@ function ShoppingList({ header, bottomChrome }: { header: React.ReactNode; botto
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const { data, isLoading, isError, refetch, isRefetching } = useQuery({ queryKey: ["shopping"], queryFn: () => api<ShoppingItem[]>("/shopping") });
-  const onErr = (e: Error) => setError(e.message || "Action impossible.");
+  const onErr = (e: Error) => setError(e.message || t("Action impossible."));
   const refresh = () => qc.invalidateQueries({ queryKey: ["shopping"] });
 
   const add = useMutation({
@@ -111,7 +115,7 @@ function ShoppingList({ header, bottomChrome }: { header: React.ReactNode; botto
           value={name}
           onChangeText={setName}
           onSubmitEditing={submit}
-          placeholder="Ajouter un article"
+          placeholder={t("Ajouter un article")}
           placeholderTextColor={colors.muted}
           returnKeyType="done"
           style={styles.input}
@@ -126,9 +130,9 @@ function ShoppingList({ header, bottomChrome }: { header: React.ReactNode; botto
         <ActivityIndicator color={colors.brandPrimary} style={{ marginTop: spacing.xl }} testID="shopping-loading" />
       ) : isError ? (
         <View style={styles.locked} testID="shopping-load-error">
-          <Text style={styles.muted}>Impossible de charger la liste.</Text>
+          <Text style={styles.muted}>{t("Impossible de charger la liste.")}</Text>
           <Pressable testID="shopping-retry-button" onPress={() => refetch()} style={styles.primary}>
-            <Text style={styles.primaryText}>Réessayer</Text>
+            <Text style={styles.primaryText}>{t("Réessayer")}</Text>
           </Pressable>
         </View>
       ) : (
@@ -142,15 +146,15 @@ function ShoppingList({ header, bottomChrome }: { header: React.ReactNode; botto
           ListEmptyComponent={
             <View style={styles.empty} testID="shopping-empty">
               <Feather name="shopping-bag" size={32} color={colors.muted} />
-              <Text style={styles.muted}>Votre liste est vide. Ajoutez les ingrédients depuis une recette ou depuis le Planning.</Text>
+              <Text style={styles.muted}>{t("Votre liste est vide. Ajoutez les ingrédients depuis une recette ou depuis le Planning.")}</Text>
             </View>
           }
           renderSectionHeader={({ section }) => (
             <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle} numberOfLines={1}>{section.title}</Text>
+              <Text style={styles.sectionTitle} numberOfLines={1}>{SPECIAL_SECTIONS.includes(section.title) ? t(section.title) : section.title}</Text>
               {section.title === "Dans le panier" && (
                 <Pressable testID="shopping-clear-checked" onPress={() => clear.mutate()} style={styles.clearBtn}>
-                  <Text style={styles.clearText}>Vider</Text>
+                  <Text style={styles.clearText}>{t("Vider")}</Text>
                 </Pressable>
               )}
             </View>

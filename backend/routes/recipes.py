@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from config import CATEGORIES, RECIPES_PER_DAY
 from database import db
-from models.recipe import Recipe, RecipeUpdate
+from models.recipe import Recipe, RecipeBatchIn, RecipeUpdate
 from services.photos import discard_photo
 from services.rate_limit import rate_limit
 from services.recipes import apply_content_changes, clean_changes, get_owned
@@ -59,6 +59,21 @@ async def create_recipe(body: RecipeUpdate, request: Request):
     )
     await db.recipes.insert_one(recipe.model_dump())
     return recipe.model_dump()
+
+
+@router.post("/recipes/batch")
+async def batch_recipes(body: RecipeBatchIn, request: Request):
+    """Supprime ou modifie plusieurs recettes d'un coup. Celles d'une autre personne sont ignorées."""
+    user = await current_user(request)
+    mine = {"user_id": user["user_id"], "recipe_id": {"$in": body.recipe_ids}}
+    if body.action == "delete":
+        docs = await db.recipes.find(mine, {"_id": 0, "recipe_id": 1, "image_url": 1}).to_list(500)
+        for doc in docs:
+            await discard_photo(user, doc.get("image_url"))
+            await db.recipes.delete_one({"recipe_id": doc["recipe_id"], "user_id": user["user_id"]})
+        return {"count": len(docs)}
+    changes = clean_changes({"category": body.category or ""}) if body.action == "category" else {"favorite": body.action == "favorite"}
+    return {"count": (await db.recipes.update_many(mine, {"$set": changes})).matched_count}
 
 
 @router.patch("/recipes/{recipe_id}")

@@ -109,6 +109,11 @@ async def sign_in_google_user(profile: dict) -> dict:
     existing = await db.users.find_one({"email": profile["email"]}, {"_id": 0})
     if existing:
         user_id = existing["user_id"]
+        # Le nom et la photo choisis dans l'app sont gardés.
+        if existing.get("name_custom"):
+            fields.pop("name")
+        if (existing.get("picture") or "").startswith("/api/files/"):
+            fields.pop("picture")
         update: dict = {"$set": fields}
         if existing.get("password_hash") and not existing.get("email_verified"):
             # Google prouve que l'adresse appartient à cette personne : le mot de passe choisi par

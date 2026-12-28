@@ -7,6 +7,7 @@ import { Feather } from "@react-native-vector-icons/feather";
 import { Recipe, recipeImageSource } from "@/src/api";
 import { fonts, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 type Props = {
   recipe: Recipe;
@@ -26,7 +27,7 @@ export function RecipeHero({ recipe, onBack, onShare, onPhoto, onEdit, onToggleF
     <View style={styles.hero}>
       <Image source={recipeImageSource(recipe.image_url, recipe.category)} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
       <LinearGradient
-        colors={["rgba(28,27,26,0.35)", "transparent", colors.surfaceInverse]}
+        colors={["rgba(28,27,26,0.35)", "transparent", colors.overlay]}
         locations={[0, 0.35, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -54,7 +55,7 @@ export function RecipeHero({ recipe, onBack, onShare, onPhoto, onEdit, onToggleF
         </View>
       </View>
       <View style={styles.heroText}>
-        <Text style={styles.heroCat}>{recipe.category.toUpperCase()}</Text>
+        <Text style={styles.heroCat}>{t(recipe.category).toUpperCase()}</Text>
         <Text style={styles.heroTitle} testID="recipe-title">
           {recipe.title}
         </Text>
@@ -64,7 +65,7 @@ export function RecipeHero({ recipe, onBack, onShare, onPhoto, onEdit, onToggleF
 }
 
 const useStyles = makeStyles((c) => ({
-  hero: { height: 380, backgroundColor: c.surfaceInverse, justifyContent: "flex-end" },
+  hero: { height: 380, backgroundColor: c.overlay, justifyContent: "flex-end" },
   heroBar: { position: "absolute", left: spacing.lg, right: spacing.lg, flexDirection: "row", justifyContent: "space-between" },
   heroActions: { flexDirection: "row", gap: spacing.sm },
   roundBtn: {
@@ -77,5 +78,5 @@ const useStyles = makeStyles((c) => ({
   },
   heroText: { padding: spacing.xl },
   heroCat: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.6, color: c.brandSecondary },
-  heroTitle: { fontFamily: fonts.displayBold, fontSize: 38, lineHeight: 40, color: c.onSurfaceInverse, marginTop: spacing.xs },
+  heroTitle: { fontFamily: fonts.displayBold, fontSize: 38, lineHeight: 40, color: c.onOverlay, marginTop: spacing.xs },
 }));

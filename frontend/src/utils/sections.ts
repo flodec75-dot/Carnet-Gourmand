@@ -1,6 +1,7 @@
 /** Parties d'une recette. */
 
 import type { Recipe, Section } from "@/src/api/types";
+import { t } from "@/src/i18n";
 
 /** Parties de la recette, ou une partie unique pour une recette qui n'en a pas. */
 export function recipeSections(r: Pick<Recipe, "sections" | "ingredients" | "steps">): Section[] {
@@ -8,7 +9,7 @@ export function recipeSections(r: Pick<Recipe, "sections" | "ingredients" | "ste
 }
 
 /** Nom à afficher : « Partie 2 » si la partie n'a pas de nom. */
-export const sectionLabel = (name: string, index: number) => name.trim() || `Partie ${index + 1}`;
+export const sectionLabel = (name: string, index: number) => name.trim() || t("Partie {n}", { n: index + 1 });
 
 export type CookStep = { text: string; part: string | null; number: number; total: number };
 

@@ -9,6 +9,7 @@ import { MAX_PHOTOS } from "@/src/constants";
 import { useCameraPermission } from "@/src/hooks/use-camera-permission";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 type Props = {
   photos: ImagePicker.ImagePickerAsset[];
@@ -33,7 +34,7 @@ export function PhotoImport({ photos, onChange, onError }: Props) {
   /** Ajoute à la suite, sans dépasser la limite (l'aperçu web ne la contrôle pas lui-même). */
   const add = (picked: ImagePicker.ImagePickerAsset[]) => {
     onChange([...photos, ...picked.slice(0, left)]);
-    if (picked.length > left) onError(`${MAX_PHOTOS} photos maximum : les dernières n'ont pas été ajoutées.`);
+    if (picked.length > left) onError(t("{n} photos maximum : les dernières n'ont pas été ajoutées.", { n: MAX_PHOTOS }));
   };
 
   const pickPhotos = async () => {
@@ -49,7 +50,7 @@ export function PhotoImport({ photos, onChange, onError }: Props) {
       if (!res.canceled) add(res.assets);
     } catch (e: any) {
       console.warn("[import] gallery failed", e);
-      onError("Impossible d'ouvrir la galerie. " + (e?.message ?? ""));
+      onError(t("Impossible d'ouvrir la galerie.") + " " + (e?.message ?? ""));
     }
   };
 
@@ -58,12 +59,12 @@ export function PhotoImport({ photos, onChange, onError }: Props) {
       {Platform.OS !== "web" && (
         <Pressable testID="import-take-photo-button" style={styles.outlineBtn} onPress={takePhoto}>
           <Feather name="camera" size={18} color={colors.onSurface} />
-          <Text style={styles.outlineText}>Prendre des photos</Text>
+          <Text style={styles.outlineText}>{t("Prendre des photos")}</Text>
         </Pressable>
       )}
       <Pressable testID="import-pick-photo-button" style={styles.outlineBtn} onPress={pickPhotos}>
         <Feather name="image" size={18} color={colors.onSurface} />
-        <Text style={styles.outlineText}>{photos.length ? "Ajouter des images" : "Choisir des images"}</Text>
+        <Text style={styles.outlineText}>{photos.length ? t("Ajouter des images") : t("Choisir des images")}</Text>
       </Pressable>
     </View>
   );
@@ -75,16 +76,16 @@ export function PhotoImport({ photos, onChange, onError }: Props) {
           <PhotoPages photos={photos} onChange={onChange} />
           <Text style={styles.hint} testID="import-photo-count">
             {photos.length > 1
-              ? `${photos.length} photos, réunies en une seule recette. Vérifiez l’ordre des pages.`
-              : "La recette continue sur une autre page ? Ajoutez-la."}
+              ? t("{n} photos, réunies en une seule recette. Vérifiez l’ordre des pages.", { n: photos.length })
+              : t("La recette continue sur une autre page ? Ajoutez-la.")}
           </Text>
         </>
       ) : (
         <View style={styles.photoBox}>
           <Feather name="image" size={32} color={colors.brandPrimary} />
-          <Text style={styles.photoTitle}>Une capture d’écran suffit</Text>
+          <Text style={styles.photoTitle}>{t("Une capture d’écran suffit")}</Text>
           <Text style={styles.hint}>
-            Photographiez un livre ou choisissez des captures d’une publication : jusqu’à {MAX_PHOTOS} photos pour une même recette.
+            {t("Photographiez un livre ou choisissez des captures d’une publication : jusqu’à {n} photos pour une même recette.", { n: MAX_PHOTOS })}
           </Text>
           {sourceButtons}
         </View>
@@ -93,28 +94,28 @@ export function PhotoImport({ photos, onChange, onError }: Props) {
 
       {camera.state === "explain" && (
         <View style={styles.permCard} testID="camera-permission-explain">
-          <Text style={styles.permTitle}>Accès à l’appareil photo</Text>
-          <Text style={styles.hint}>Il permet de photographier une recette pour l’importer automatiquement.</Text>
+          <Text style={styles.permTitle}>{t("Accès à l’appareil photo")}</Text>
+          <Text style={styles.hint}>{t("Il permet de photographier une recette pour l’importer automatiquement.")}</Text>
           <View style={styles.photoBtns}>
             <Pressable testID="camera-permission-allow" style={styles.smallCta} onPress={camera.request}>
-              <Text style={styles.smallCtaText}>Autoriser</Text>
+              <Text style={styles.smallCtaText}>{t("Autoriser")}</Text>
             </Pressable>
             <Pressable testID="camera-permission-later" style={styles.outlineBtn} onPress={camera.dismiss}>
-              <Text style={styles.outlineText}>Plus tard</Text>
+              <Text style={styles.outlineText}>{t("Plus tard")}</Text>
             </Pressable>
           </View>
         </View>
       )}
       {camera.state === "blocked" && (
         <View style={styles.permCard} testID="camera-permission-blocked">
-          <Text style={styles.permTitle}>Appareil photo désactivé</Text>
-          <Text style={styles.hint}>Activez-le dans les réglages, ou choisissez une image existante.</Text>
+          <Text style={styles.permTitle}>{t("Appareil photo désactivé")}</Text>
+          <Text style={styles.hint}>{t("Activez-le dans les réglages, ou choisissez une image existante.")}</Text>
           <Pressable
             testID="camera-open-settings"
             style={[styles.smallCta, { marginTop: spacing.md }]}
             onPress={() => Linking.openSettings()}
           >
-            <Text style={styles.smallCtaText}>Ouvrir les réglages</Text>
+            <Text style={styles.smallCtaText}>{t("Ouvrir les réglages")}</Text>
           </Pressable>
         </View>
       )}

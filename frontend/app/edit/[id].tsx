@@ -13,6 +13,7 @@ import { SectionsEditor } from "@/src/components/edit/sections-editor";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 import { recipeSections } from "@/src/utils/sections";
+import { t } from "@/src/i18n";
 
 const EMPTY_RECIPE: Recipe = {
   recipe_id: "",
@@ -54,16 +55,16 @@ export default function EditRecipe() {
       <View style={[styles.root, styles.center]}>
         {isError ? (
           <View style={styles.center} testID="edit-load-error">
-            <Text style={styles.body}>Impossible de charger la recette.</Text>
+            <Text style={styles.body}>{t("Impossible de charger la recette.")}</Text>
             <Pressable testID="edit-retry-button" style={styles.retryBtn} onPress={() => refetch()}>
-              <Text style={styles.retryText}>Réessayer</Text>
+              <Text style={styles.retryText}>{t("Réessayer")}</Text>
             </Pressable>
             <Pressable
               testID="edit-load-back-button"
               style={styles.headerBtn}
               onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
             >
-              <Text style={styles.addText}>Retour</Text>
+              <Text style={styles.addText}>{t("Retour")}</Text>
             </Pressable>
           </View>
         ) : (
@@ -117,15 +118,15 @@ function EditForm({ recipe, isNew = false }: { recipe: Recipe; isNew?: boolean }
       if (isNew) router.replace({ pathname: "/recipe/[id]", params: { id: r.recipe_id } });
       else goBack();
     },
-    onError: (e: Error) => setError(e.message || "L'enregistrement a échoué."),
+    onError: (e: Error) => setError(e.message || t("L'enregistrement a échoué.")),
   });
 
   const onSave = () => {
-    if (!title.trim()) return setError("Le titre est obligatoire.");
+    if (!title.trim()) return setError(t("Le titre est obligatoire."));
     const s = parseInt0(servings);
-    if (s === null || s < 1 || s > 100) return setError("Le nombre de portions doit être entre 1 et 100.");
+    if (s === null || s < 1 || s > 100) return setError(t("Le nombre de portions doit être entre 1 et 100."));
     const bad = findInvalidQuantity(sections.flatMap((p) => p.ingredients));
-    if (bad) return setError(`Quantité invalide pour « ${bad.name.trim()} » (ex. 2, 1,5 ou 1/2).`);
+    if (bad) return setError(t("Quantité invalide pour « {name} » (ex. 2, 1,5 ou 1/2).", { name: bad.name.trim() }));
     save.mutate();
   };
 
@@ -136,10 +137,10 @@ function EditForm({ recipe, isNew = false }: { recipe: Recipe; isNew?: boolean }
           <Feather name="x" size={22} color={colors.onSurface} />
         </Pressable>
         <Text style={styles.headerTitle} testID="edit-header-title">
-          {isNew ? "Nouvelle recette" : "Modifier"}
+          {isNew ? t("Nouvelle recette") : t("Modifier")}
         </Text>
         <Pressable testID="edit-save-button" onPress={onSave} disabled={save.isPending} style={styles.saveBtn}>
-          {save.isPending ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.saveText}>Enregistrer</Text>}
+          {save.isPending ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.saveText}>{t("Enregistrer")}</Text>}
         </Pressable>
       </View>
 
@@ -154,35 +155,35 @@ function EditForm({ recipe, isNew = false }: { recipe: Recipe; isNew?: boolean }
           </Text>
         )}
 
-        <Text style={styles.label}>Titre</Text>
+        <Text style={styles.label}>{t("Titre")}</Text>
         <TextInput
           testID="edit-title-input"
           value={title}
           onChangeText={setTitle}
           style={styles.input}
-          placeholder="Nom de la recette"
+          placeholder={t("Nom de la recette")}
           placeholderTextColor={colors.muted}
         />
 
-        <Text style={styles.label}>Description</Text>
+        <Text style={styles.label}>{t("Description")}</Text>
         <TextInput
           testID="edit-description-input"
           value={description}
           onChangeText={setDescription}
           style={[styles.input, styles.multiline]}
           multiline
-          placeholder="Une phrase pour la présenter"
+          placeholder={t("Une phrase pour la présenter")}
           placeholderTextColor={colors.muted}
         />
 
-        <Text style={styles.label}>Catégorie</Text>
+        <Text style={styles.label}>{t("Catégorie")}</Text>
         <CategoryChips value={category} onChange={setCategory} testIDPrefix="edit-category" />
 
         <View style={styles.row3}>
           {[
-            { label: "Portions", value: servings, set: setServings, id: "edit-servings-input", hint: "" },
-            { label: "Prépa", value: prep, set: setPrep, id: "edit-prep-input", hint: "min" },
-            { label: "Cuisson", value: cook, set: setCook, id: "edit-cook-input", hint: "min" },
+            { label: t("Portions"), value: servings, set: setServings, id: "edit-servings-input", hint: "" },
+            { label: t("Prépa"), value: prep, set: setPrep, id: "edit-prep-input", hint: "min" },
+            { label: t("Cuisson"), value: cook, set: setCook, id: "edit-cook-input", hint: "min" },
           ].map((f) => (
             <View key={f.id} style={styles.flex1}>
               <Text style={styles.label} numberOfLines={1}>

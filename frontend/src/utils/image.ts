@@ -2,6 +2,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { Platform } from "react-native";
 
 import type { LocalFile } from "@/src/utils/upload";
+import { t } from "@/src/i18n";
 
 export type PreparedImage = LocalFile & { base64?: string };
 
@@ -23,6 +24,6 @@ export async function prepareImage(asset: { uri: string; fileName?: string | nul
     img = await ctx.renderAsync();
   }
   const out = await img.saveAsync({ compress: 0.8, format: SaveFormat.JPEG, base64: true });
-  if (!out.base64) throw new Error("Photo illisible sur ce téléphone.");
+  if (!out.base64) throw new Error(t("Photo illisible sur ce téléphone."));
   return { uri: out.uri, name: "photo.jpg", mimeType: "image/jpeg", base64: out.base64 };
 }

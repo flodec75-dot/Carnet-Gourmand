@@ -5,6 +5,7 @@ import { StepDraft, newStep } from "@/src/components/edit/draft";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 import { move } from "@/src/utils/list";
+import { t } from "@/src/i18n";
 
 type Props = { items: StepDraft[]; onChange: (items: StepDraft[]) => void; testIDPrefix?: string };
 
@@ -50,14 +51,14 @@ export function StepsEditor({ items, onChange, testIDPrefix = "edit" }: Props) {
             onChangeText={(t) => onChange(items.map((x) => (x.key === step.key ? { ...x, text: t } : x)))}
             style={[styles.input, styles.multiline]}
             multiline
-            placeholder="Décrivez l'étape"
+            placeholder={t("Décrivez l'étape")}
             placeholderTextColor={colors.muted}
           />
         </View>
       ))}
       <Pressable testID={`${testIDPrefix}-add-step-button`} onPress={() => onChange([...items, newStep()])} style={styles.addBtn}>
         <Feather name="plus" size={18} color={colors.brandPrimary} />
-        <Text style={styles.addText}>Ajouter une étape</Text>
+        <Text style={styles.addText}>{t("Ajouter une étape")}</Text>
       </Pressable>
     </View>
   );

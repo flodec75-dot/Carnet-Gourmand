@@ -9,6 +9,7 @@ import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 import { move } from "@/src/utils/list";
 import { sectionLabel } from "@/src/utils/sections";
+import { t } from "@/src/i18n";
 
 type Props = { items: SectionDraft[]; onChange: (items: SectionDraft[]) => void };
 
@@ -34,10 +35,10 @@ export function SectionsEditor({ items, onChange }: Props) {
             {several && (
               <>
                 <View style={styles.head}>
-                  <Text style={styles.label}>Partie {i + 1}</Text>
+                  <Text style={styles.label}>{t("Partie {n}", { n: i + 1 })}</Text>
                   <Pressable
                     testID={`edit-section-up-${i}`}
-                    accessibilityLabel="Monter la partie"
+                    accessibilityLabel={t("Monter la partie")}
                     disabled={i === 0}
                     onPress={() => onChange(move(items, i, -1))}
                     style={[styles.iconBtn, i === 0 && styles.dim]}
@@ -46,7 +47,7 @@ export function SectionsEditor({ items, onChange }: Props) {
                   </Pressable>
                   <Pressable
                     testID={`edit-section-down-${i}`}
-                    accessibilityLabel="Descendre la partie"
+                    accessibilityLabel={t("Descendre la partie")}
                     disabled={i === items.length - 1}
                     onPress={() => onChange(move(items, i, 1))}
                     style={[styles.iconBtn, i === items.length - 1 && styles.dim]}
@@ -55,7 +56,7 @@ export function SectionsEditor({ items, onChange }: Props) {
                   </Pressable>
                   <Pressable
                     testID={`edit-section-remove-${i}`}
-                    accessibilityLabel="Supprimer la partie"
+                    accessibilityLabel={t("Supprimer la partie")}
                     onPress={() => (isEmptySection(section) ? remove(section.key) : setConfirmKey(section.key))}
                     style={styles.iconBtn}
                   >
@@ -64,13 +65,13 @@ export function SectionsEditor({ items, onChange }: Props) {
                 </View>
                 {confirmKey === section.key && (
                   <View style={styles.confirm} testID="edit-section-confirm">
-                    <Text style={styles.confirmText}>Supprimer « {sectionLabel(section.name, i)} », ses ingrédients et ses étapes ?</Text>
+                    <Text style={styles.confirmText}>{t("Supprimer « {name} », ses ingrédients et ses étapes ?", { name: sectionLabel(section.name, i) })}</Text>
                     <View style={styles.confirmBtns}>
                       <Pressable testID="edit-section-confirm-yes" onPress={() => remove(section.key)} style={styles.confirmBtn}>
-                        <Text style={[styles.addText, { color: colors.error }]}>Supprimer</Text>
+                        <Text style={[styles.addText, { color: colors.error }]}>{t("Supprimer")}</Text>
                       </Pressable>
                       <Pressable testID="edit-section-confirm-no" onPress={() => setConfirmKey(null)} style={styles.confirmBtn}>
-                        <Text style={styles.addText}>Garder</Text>
+                        <Text style={styles.addText}>{t("Garder")}</Text>
                       </Pressable>
                     </View>
                   </View>
@@ -81,19 +82,19 @@ export function SectionsEditor({ items, onChange }: Props) {
                   onChangeText={(name) => set(section.key, { name })}
                   maxLength={100}
                   style={styles.input}
-                  placeholder="Nom : Pâte, Crème, Glaçage…"
+                  placeholder={t("Nom : Pâte, Crème, Glaçage…")}
                   placeholderTextColor={colors.muted}
                 />
               </>
             )}
 
-            <Text style={styles.title}>Ingrédients</Text>
+            <Text style={styles.title}>{t("Ingrédients")}</Text>
             <IngredientsEditor
               items={section.ingredients}
               onChange={(ingredients) => set(section.key, { ingredients })}
               testIDPrefix={prefix}
             />
-            <Text style={styles.title}>Étapes</Text>
+            <Text style={styles.title}>{t("Étapes")}</Text>
             <StepsEditor items={section.steps} onChange={(steps) => set(section.key, { steps })} testIDPrefix={prefix} />
           </View>
         );
@@ -101,10 +102,10 @@ export function SectionsEditor({ items, onChange }: Props) {
 
       {items.length < MAX_SECTIONS && (
         <View style={styles.addPart}>
-          {!several && <Text style={styles.hint}>Un gâteau avec une pâte et une crème ? Séparez-les pour avoir une page chacune.</Text>}
+          {!several && <Text style={styles.hint}>{t("Un gâteau avec une pâte et une crème ? Séparez-les pour avoir une page chacune.")}</Text>}
           <Pressable testID="edit-add-section-button" onPress={() => onChange([...items, newSection()])} style={styles.addBtn}>
             <Feather name="layers" size={18} color={colors.brandPrimary} />
-            <Text style={styles.addText}>Ajouter une partie</Text>
+            <Text style={styles.addText}>{t("Ajouter une partie")}</Text>
           </Pressable>
         </View>
       )}

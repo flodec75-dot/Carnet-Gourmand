@@ -9,6 +9,7 @@ import { BASE_URL } from "@/src/api";
 import { useAuth } from "@/src/auth";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { t } from "@/src/i18n";
 
 async function post(path: string, body: object) {
   const res = await fetch(`${BASE_URL}/api${path}`, {
@@ -19,7 +20,7 @@ async function post(path: string, body: object) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const d = data?.detail;
-    throw new Error(typeof d === "string" ? d : "Vérifiez les champs (mot de passe : 8 caractères minimum).");
+    throw new Error(typeof d === "string" ? t(d) : t("Vérifiez les champs (mot de passe : 8 caractères minimum)."));
   }
   return data;
 }
@@ -44,7 +45,7 @@ export default function LoginResetScreen() {
     try {
       await fn();
     } catch (e: any) {
-      setError(e?.message === "Network request failed" ? "Pas de connexion internet." : e?.message || "Une erreur est survenue.");
+      setError(e?.message === "Network request failed" ? t("Pas de connexion internet.") : e?.message || t("Une erreur est survenue."));
     } finally {
       setBusy(false);
     }
@@ -53,7 +54,7 @@ export default function LoginResetScreen() {
   const sendCode = () =>
     run(async () => {
       await post("/auth/forgot", { email: email.trim() });
-      setInfo(`Si un compte existe pour ${email.trim()}, un code vient d’y être envoyé. Pensez à regarder dans les spams.`);
+      setInfo(t("Si un compte existe pour {email}, un code vient d’y être envoyé. Pensez à regarder dans les spams.", { email: email.trim() }));
       setStep("code");
     });
 
@@ -73,15 +74,15 @@ export default function LoginResetScreen() {
         <Pressable testID="reset-back-button" onPress={() => (router.canGoBack() ? router.back() : router.replace("/login-email"))} style={styles.back}>
           <Feather name="arrow-left" size={22} color={colors.onSurface} />
         </Pressable>
-        <Text style={styles.title}>Mot de passe oublié</Text>
+        <Text style={styles.title}>{t("Mot de passe oublié")}</Text>
         {step === "email" ? (
           <>
-            <Text style={styles.sub}>Indiquez l’e-mail de votre compte : nous vous envoyons un code à 6 chiffres.</Text>
+            <Text style={styles.sub}>{t("Indiquez l’e-mail de votre compte : nous vous envoyons un code à 6 chiffres.")}</Text>
             <TextInput
               testID="reset-email-input"
               value={email}
               onChangeText={setEmail}
-              placeholder="Adresse e-mail"
+              placeholder={t("Adresse e-mail")}
               placeholderTextColor={colors.muted}
               keyboardType="email-address"
               autoCapitalize="none"
@@ -89,7 +90,7 @@ export default function LoginResetScreen() {
               style={styles.input}
             />
             <Pressable testID="reset-send-button" onPress={sendCode} disabled={!email.includes("@") || busy} style={[styles.primary, (!email.includes("@") || busy) && { opacity: 0.5 }]}>
-              {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>Recevoir un code</Text>}
+              {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>{t("Recevoir un code")}</Text>}
             </Pressable>
           </>
         ) : (
@@ -99,7 +100,7 @@ export default function LoginResetScreen() {
               testID="reset-code-input"
               value={code}
               onChangeText={setCode}
-              placeholder="Code à 6 chiffres"
+              placeholder={t("Code à 6 chiffres")}
               placeholderTextColor={colors.muted}
               keyboardType="number-pad"
               maxLength={6}
@@ -110,7 +111,7 @@ export default function LoginResetScreen() {
               testID="reset-password-input"
               value={password}
               onChangeText={setPassword}
-              placeholder="Nouveau mot de passe (8 caractères min.)"
+              placeholder={t("Nouveau mot de passe (8 caractères min.)")}
               placeholderTextColor={colors.muted}
               secureTextEntry
               autoCapitalize="none"
@@ -118,13 +119,13 @@ export default function LoginResetScreen() {
               style={styles.input}
             />
             <Pressable testID="reset-submit-button" onPress={reset} disabled={code.length < 6 || password.length < 8 || busy} style={[styles.primary, (code.length < 6 || password.length < 8 || busy) && { opacity: 0.5 }]}>
-              {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>Changer mon mot de passe</Text>}
+              {busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>{t("Changer mon mot de passe")}</Text>}
             </Pressable>
             <Pressable testID="reset-resend-button" onPress={sendCode} disabled={busy} style={styles.link}>
-              <Text style={styles.linkText}>Renvoyer un code</Text>
+              <Text style={styles.linkText}>{t("Renvoyer un code")}</Text>
             </Pressable>
             <Pressable testID="reset-change-email-button" onPress={() => { setStep("email"); setCode(""); setError(null); }} style={styles.link}>
-              <Text style={styles.linkText}>Changer d’e-mail</Text>
+              <Text style={styles.linkText}>{t("Changer d’e-mail")}</Text>
             </Pressable>
           </>
         )}
