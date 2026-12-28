@@ -8,12 +8,13 @@ from typing import Optional
 from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from config import PHOTOS_PER_DAY, PROFILE_PHOTO_SIDE, STORED_PHOTO_SIDE
+from config import MAX_IMAGE_BYTES, PHOTOS_PER_DAY, PROFILE_PHOTO_SIDE, STORED_PHOTO_SIDE
 from database import db
 from models.recipe import Recipe
 from services.images import prepare_image
 from services.rate_limit import rate_limit
 from services.recipes import get_owned
+from services.safe_fetch import fetch_public
 from services.storage import APP_NAME, delete_object, put_object
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,22 @@ async def store_photo(user: dict, raw: bytes, filename: Optional[str], side: int
         "is_deleted": False, "created_at": datetime.now(timezone.utc).isoformat(),
     })
     return f"{FILES_PREFIX}{path}"
+
+
+async def keep_remote_photo(user: dict, image_url: Optional[str]) -> Optional[str]:
+    """Copie chez nous l'image d'une page importée : les liens Facebook et Instagram expirent au bout de quelques jours.
+
+    Une image illisible ne fait jamais échouer l'import : son adresse d'origine est alors gardée."""
+    if not image_url:
+        return None
+    try:
+        status, raw, _ = await fetch_public(image_url, {"User-Agent": "Mozilla/5.0", "Accept": "image/*"}, MAX_IMAGE_BYTES + 1, timeout=10)
+        if status != 200:
+            raise ValueError(f"status {status}")
+        return await store_photo(user, raw, "import", STORED_PHOTO_SIDE)
+    except Exception as exc:
+        logger.warning("remote photo not copied: %s", exc)
+        return image_url
 
 
 async def set_recipe_photo(user: dict, recipe_id: str, raw: bytes, filename: Optional[str]):

@@ -23,9 +23,9 @@ async def resolve_public(host: str, port: int) -> str:
     return next((ip for ip in ips if ":" not in ip), ips[0])
 
 
-async def fetch_public_page(url: str, headers: dict, timeout: float = 20) -> tuple[int, str]:
+async def fetch_public(url: str, headers: dict, max_bytes: int, timeout: float = 20) -> tuple[int, bytes, str]:
     """GET a user-supplied link. Every redirect hop is checked, and the connection goes to the very
-    address that was checked, so neither a redirect nor changing DNS can reach an internal service."""
+    address that was checked, so neither a redirect nor changing DNS can reach an internal service. Returns (status, body cut at max_bytes, encoding)."""
     current = httpx.URL(url)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False) as hc:
         for _ in range(MAX_REDIRECTS + 1):
@@ -49,9 +49,14 @@ async def fetch_public_page(url: str, headers: dict, timeout: float = 20) -> tup
                 body = bytearray()
                 async for chunk in response.aiter_bytes():
                     body += chunk
-                    if len(body) >= MAX_PAGE_BYTES:
+                    if len(body) >= max_bytes:
                         break
-                return response.status_code, bytes(body[:MAX_PAGE_BYTES]).decode(response.encoding or "utf-8", errors="replace")
+                return response.status_code, bytes(body[:max_bytes]), response.encoding or "utf-8"
             finally:
                 await response.aclose()
     raise ValueError("too many redirects")
+
+
+async def fetch_public_page(url: str, headers: dict, timeout: float = 20) -> tuple[int, str]:
+    status, body, encoding = await fetch_public(url, headers, MAX_PAGE_BYTES, timeout)
+    return status, body.decode(encoding, errors="replace")

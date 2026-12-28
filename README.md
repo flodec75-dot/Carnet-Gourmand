@@ -95,6 +95,7 @@ Pour restaurer une copie (cinq fichiers JSON) dans une base vide :
 ```bash
 python -m outils.importer_donnees <dossier>              # vérifie, n'écrit rien
 python -m outils.importer_donnees <dossier> --appliquer  # copie dans la base DB_NAME
+python -m outils.importer_photos <dossier>               # si le dossier contient photos/, les envoie sur R2
 ```
 
 Le dossier `backend/donnees/` n'est jamais envoyé sur GitHub : rangez-y vos copies.

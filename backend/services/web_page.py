@@ -4,7 +4,7 @@ import json
 import logging
 import re
 from typing import Optional
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 from fastapi import HTTPException
@@ -88,4 +88,4 @@ async def read_recipe_page(url: str) -> tuple[str, str, Optional[str]]:
         content = "\n".join(p for p in parts if p) + "\n\n" + body_text[:15000]
         if len(content.strip()) < 80:
             raise HTTPException(422, "Cette publication ne peut pas être lue directement. Copiez son texte dans l'onglet « Texte ».")
-    return url, content, image_url
+    return url, content, urljoin(url, image_url) if image_url else None

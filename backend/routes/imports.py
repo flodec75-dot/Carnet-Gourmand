@@ -11,6 +11,7 @@ from database import db
 from models.imports import ImageB64In, ImagesB64In, TextIn, UrlIn
 from services.ai import ai_extract
 from services.images import decode_b64, prepare_image
+from services.photos import keep_remote_photo
 from services.rate_limit import rate_limit
 from services.recipes import save_recipe
 from services.sessions import current_user
@@ -35,7 +36,7 @@ async def import_url(body: UrlIn, request: Request):
     url, content, image_url = await read_recipe_page(body.url)
     async with ai_import_slot(user):
         data = await ai_extract(f"Source : {url}\n\n{content}")
-        return await save_recipe(user, data, "url", source_url=url, image_url=image_url)
+        return await save_recipe(user, data, "url", source_url=url, image_url=await keep_remote_photo(user, image_url))
 
 
 @router.post("/import/text")
