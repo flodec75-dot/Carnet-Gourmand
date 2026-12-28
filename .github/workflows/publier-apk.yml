@@ -1,0 +1,42 @@
+# Publie un APK fabriqué par Expo dans les « Releases » du dépôt, sous le nom Carnet-Gourmand.apk.
+# Lancement : onglet Actions > Publier l'APK > Run workflow.
+name: Publier l'APK
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, par exemple 1.0.0
+        required: true
+      apk_url:
+        description: Adresse du fichier .apk donnée par Expo (https://expo.dev/artifacts/eas/...)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+      APK_URL: ${{ inputs.apk_url }}
+      # Empreinte publique de la clé qui signe l'app : un APK signé par une autre clé est refusé.
+      SIGNATURE_SHA1: 4ecd0b34fca69b0c952facb2c9d78155d49dd24c
+    steps:
+      - name: Vérifier les informations saisies
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version invalide"; exit 1; }
+          [[ "$APK_URL" =~ ^https://expo\.dev/artifacts/eas/[A-Za-z0-9_.-]+\.apk$ ]] || { echo "Adresse invalide"; exit 1; }
+      - name: Récupérer l'APK et vérifier sa signature
+        run: |
+          curl -fsSL --retry 3 -o Carnet-Gourmand.apk "$APK_URL"
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs Carnet-Gourmand.apk | tee signature.txt
+          grep -q "SHA-1 digest: $SIGNATURE_SHA1" signature.txt
+      - name: Publier
+        run: |
+          gh release create "v$VERSION" Carnet-Gourmand.apk --target "$GITHUB_SHA" --title "Carnet Gourmand $VERSION" \
+            --notes "Application Android. Téléchargez Carnet-Gourmand.apk ci-dessous, puis ouvrez-le sur votre téléphone pour l'installer."
