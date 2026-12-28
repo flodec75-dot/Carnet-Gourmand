@@ -20,7 +20,7 @@ photo, les ranger et les cuisiner pas à pas.
 | `models/` | Forme des données, un fichier par sujet |
 | `routes/` | Adresses de l'API, un fichier par sujet (recettes, import, courses…) |
 | `services/` | Le travail lui-même : IA, lecture des liens, images, abonnement… |
-| `outils/` | Transfert depuis Emergent et sauvegardes |
+| `outils/` | Sauvegarder et restaurer les données |
 | `templates/` | Page affichée après la connexion Google sur téléphone |
 
 Une route vérifie l'utilisateur, appelle un service et renvoie le résultat. Pour changer de fournisseur, un seul
@@ -41,7 +41,7 @@ fichier est concerné : `services/ai.py` (IA), `services/storage.py` (photos), `
 ## Abonnement Pro
 
 Il est coupé : toutes les fonctions sont ouvertes à tous. Pour le remettre, passez `SUBSCRIPTIONS_ENABLED` à vrai dans
-`backend/config.py` **et** `frontend/src/constants.ts`, puis renseignez les clés RevenueCat. Il reste seulement un
+`backend/config.py` **et** `frontend/src/constants.ts`, puis renseignez les clés RevenueCat (identifiants des offres : `docs/revenuecat.md`). Il reste seulement un
 garde-fou contre les abus : 10 imports par minute et 100 par jour et par personne, 1000 par jour au total (`backend/config.py`).
 
 ## Réglages du serveur
@@ -82,20 +82,6 @@ environnements EAS `preview` et `production`, puis :
 npx eas-cli build --profile preview --platform android
 ```
 
-## Transférer les données depuis Emergent
-
-Mettez les fichiers téléchargés dans `backend/donnees/emergent/` (`users.json`, `recipes.json`, `shopping.json`,
-`meal_plan.json`, `files.json`). Le dossier `donnees/` n'est jamais envoyé sur GitHub. Puis, depuis `backend/` :
-
-```bash
-python -m outils.importer_donnees donnees/emergent              # vérifie, n'écrit rien
-python -m outils.importer_donnees donnees/emergent --appliquer  # copie dans la base
-python -m outils.copier_photos                                  # copie les photos vers R2
-```
-
-La copie refuse d'écrire dans une base qui contient déjà des données. Pour la bascule finale, utilisez une base neuve
-en changeant `DB_NAME`.
-
 ## Sauvegarder
 
 La formule gratuite d'Atlas ne fait pas de sauvegarde. Chaque semaine, et avant tout changement important :
@@ -103,6 +89,15 @@ La formule gratuite d'Atlas ne fait pas de sauvegarde. Chaque semaine, et avant 
 ```bash
 python -m outils.sauvegarder --vers-r2
 ```
+
+Pour restaurer une copie (cinq fichiers JSON) dans une base vide :
+
+```bash
+python -m outils.importer_donnees <dossier>              # vérifie, n'écrit rien
+python -m outils.importer_donnees <dossier> --appliquer  # copie dans la base DB_NAME
+```
+
+Le dossier `backend/donnees/` n'est jamais envoyé sur GitHub : rangez-y vos copies.
 
 ## Tester le serveur
 
@@ -112,7 +107,3 @@ Les tests locaux n'ont besoin ni de base de données, ni d'IA, ni de réseau :
 cd backend
 python -m pytest -c tests/local/pytest.ini tests/local
 ```
-
-Les autres fichiers de `backend/tests/` datent d'Emergent et s'exécutaient là-bas, sur un serveur en marche.
-
-Les conventions du modèle Expo d'origine sont décrites dans `TEMPLATE.md`.

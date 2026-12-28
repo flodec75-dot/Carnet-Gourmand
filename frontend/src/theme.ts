@@ -1,9 +1,7 @@
 // Design tokens for this app: a light and a dark theme.
 //
-// The keys match the "color" block of /app/design_guidelines.json. Fill the
-// values from that file (or from the user's brand colors). Keep every key; do
-// not add a second theme or colors file; do not write color literals in
-// components.
+// Keep every key in both themes; do not add a second theme or colors file; do
+// not write color literals in components.
 //
 // How the names work: a plain key is a background, and its `on` partner is the
 // text or icon color that sits on top of it. Always use them as a pair.

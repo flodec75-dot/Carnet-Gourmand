@@ -1,5 +1,4 @@
 # RevenueCat: integrated (2026-12-09)
-Changes go through connectors__revenuecat_setup and connectors__revenuecat_products only, never the RevenueCat REST API.
 
 - rc_project_id: proj9659c877
 - apple_app_id: app16cc942612

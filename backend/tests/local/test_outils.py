@@ -1,15 +1,11 @@
-"""Outils de transfert et de sauvegarde."""
+"""Outils de sauvegarde et de restauration."""
 
-import asyncio
 import json
 
-import httpx
 import pytest
-from botocore.exceptions import ClientError
 
-from outils import copier_photos, importer_donnees, sauvegarder
+from outils import importer_donnees, sauvegarder
 from outils.fichiers import read_collection
-from services import storage
 
 DATA = {
     "users": [{"_id": {"$oid": "65a000000000000000000001"}, "user_id": "a", "email": "a@b.fr", "password_hash": "h"},
@@ -68,32 +64,3 @@ def test_import_save_restore(run, db, folder, tmp_path):
         assert (await db.recipes.find_one({"recipe_id": "r1"}))["title"] == "Crêpes"
         assert (await db.users.find_one({"user_id": "a"}))["password_hash"] == "h"
     run(s)
-
-
-def test_photos(db, stored, monkeypatch):
-    fake = storage.r2()
-
-    def head(Bucket, Key):
-        if Key not in stored:
-            raise ClientError({"Error": {"Code": "404"}}, "HeadObject")
-        return {"ContentLength": len(stored[Key])}
-    fake.head_object = head
-    monkeypatch.setenv("EMERGENT_STORAGE_KEY", "cle")
-    body = {"value": b"jpg"}
-
-    def handler(req):
-        assert req.url.path.endswith("/objects/p/1.jpg") and req.headers["x-storage-key"] == "cle"
-        return httpx.Response(200, content=body["value"])
-
-    async def go():
-        await empty(db)
-        await db.files.insert_many([dict(d) for d in DATA["files"]])
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
-            body["value"] = b"abime"
-            assert len((await copier_photos.copy_all(db, c))[2]) == 1 and stored == {}
-            body["value"] = b"jpg"
-            assert await copier_photos.copy_all(db, c) == (1, 0, [])
-            assert await copier_photos.copy_all(db, c) == (0, 1, [])
-        assert stored == {"p/1.jpg": b"jpg"}
-        await empty(db)
-    asyncio.run(go())

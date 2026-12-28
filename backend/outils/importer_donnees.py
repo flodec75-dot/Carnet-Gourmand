@@ -1,8 +1,8 @@
-"""Copie dans la nouvelle base les fichiers JSON téléchargés depuis Emergent (ou une sauvegarde).
+"""Copie dans la nouvelle base les fichiers JSON d'une sauvegarde.
 
 Depuis backend/, avec un fichier .env rempli :
-    python -m outils.importer_donnees donnees/emergent              vérifie seulement, n'écrit rien
-    python -m outils.importer_donnees donnees/emergent --appliquer  copie dans la base DB_NAME
+    python -m outils.importer_donnees <dossier>              vérifie seulement, n'écrit rien
+    python -m outils.importer_donnees <dossier> --appliquer  copie dans la base DB_NAME
 
 Le dossier contient users.json, recipes.json, shopping.json, meal_plan.json et files.json.
 """
