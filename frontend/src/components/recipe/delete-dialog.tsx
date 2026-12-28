@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { fonts, radius, spacing } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
+import { TRASH_DAYS } from "@/src/constants";
 import { t, tn } from "@/src/i18n";
 
 type Props = {
@@ -10,12 +11,14 @@ type Props = {
   pending: boolean;
   /** Nombre de recettes à supprimer. */
   count?: number;
+  /** Efface pour de bon, depuis la corbeille. */
+  forever?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
 
 /** Demande de confirmation avant de supprimer une ou plusieurs recettes. */
-export function DeleteDialog({ visible, pending, count = 1, onConfirm, onCancel }: Props) {
+export function DeleteDialog({ visible, pending, count = 1, forever = false, onConfirm, onCancel }: Props) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -24,14 +27,16 @@ export function DeleteDialog({ visible, pending, count = 1, onConfirm, onCancel 
       <Pressable style={styles.backdrop} onPress={onCancel}>
         <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl }]} testID="delete-confirm-sheet">
           <Text style={styles.sheetTitle}>{count > 1 ? tn(count, "Supprimer {n} recette ?", "Supprimer {n} recettes ?") : t("Supprimer cette recette ?")}</Text>
-          <Text style={styles.body}>{count > 1 ? t("Elles seront retirées définitivement de votre carnet.") : t("Elle sera retirée définitivement de votre carnet.")}</Text>
+          <Text style={styles.body}>{forever
+              ? t("Cette action est définitive : vous ne pourrez plus récupérer ce qui est supprimé.")
+              : tn(count, "Vous pourrez la récupérer", "Vous pourrez les récupérer") + " " + t("pendant {n} jours dans la corbeille, depuis votre profil.", { n: TRASH_DAYS })}</Text>
           <Pressable
             testID="delete-confirm-button"
             style={[styles.cookBtn, { backgroundColor: colors.error, marginTop: spacing.xl }]}
             onPress={onConfirm}
             disabled={pending}
           >
-            {pending ? <ActivityIndicator color={colors.onError} /> : <Text style={styles.cookText}>{t("Supprimer")}</Text>}
+            {pending ? <ActivityIndicator color={colors.onError} /> : <Text style={styles.cookText}>{forever ? t("Supprimer définitivement") : t("Mettre à la corbeille")}</Text>}
           </Pressable>
           <Pressable testID="delete-cancel-button" style={styles.cancelBtn} onPress={onCancel}>
             <Text style={styles.cancelText}>{t("Annuler")}</Text>

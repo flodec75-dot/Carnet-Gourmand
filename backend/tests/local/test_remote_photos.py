@@ -32,8 +32,6 @@ def test_import_keeps_photo(run, db, ai, stored, web, make_jpeg):
         assert recipe["image_url"].startswith("/api/files/") and len(stored) == 1
         photo = await c.get(recipe["image_url"])
         assert photo.status_code == 200 and photo.content[8:12] == b"WEBP"
-        await c.delete(f"/api/recipes/{recipe['recipe_id']}")
-        assert stored == {}
     run(s)
 
 

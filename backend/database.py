@@ -37,6 +37,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "recipes": [
         IndexModel([("recipe_id", ASCENDING)], name="recipe_id", unique=True),
         IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created"),
+        IndexModel([("deleted_at", ASCENDING)], name="deleted_at", partialFilterExpression={"deleted_at": {"$type": "string"}}),
     ],
 }
 

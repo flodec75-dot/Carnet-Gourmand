@@ -75,6 +75,6 @@ def test_batch(run, stored, make_jpeg):
             assert (await batch([a], "category", **bad)).status_code == 400
         assert (await batch([], "delete")).status_code == 422 and (await batch([a], "autre")).status_code == 422
         assert (await batch([a, b, other], "delete")).json() == {"count": 2}
-        assert not stored and [r["recipe_id"] for r in (await c.get("/api/recipes")).json()] == [kept]
+        assert [r["recipe_id"] for r in (await c.get("/api/recipes")).json()] == [kept]
         assert (await c.get(f"/api/recipes/{other}", headers={"Authorization": "Bearer tok2"})).status_code == 200
     run(s)

@@ -24,6 +24,8 @@ AI_IMPORTS_PER_DAY_TOTAL = 1000  # toute l'app réunie : borne la dépense même
 PHOTOS_PER_DAY = 200  # photos de recettes envoyées, par personne
 RECIPES_PER_DAY = 300  # recettes créées à la main, par personne
 
+TRASH_DAYS = 30  # durée de garde dans la corbeille ; même valeur dans frontend/src/constants.ts
+
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
 MAX_IMAGE_PIXELS = 50_000_000  # une petite image piégée peut occuper énormément de mémoire une fois ouverte
 STORED_PHOTO_SIDE = 1280  # plus grand côté, en pixels, des photos de recettes enregistrées (format WebP)

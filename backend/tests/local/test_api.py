@@ -129,6 +129,7 @@ def test_recipe_photo(run, stored, make_jpeg):
         second = (await c.post(f"{url}/photo", files={"image": ("a.jpg", make_jpeg("blue"), "image/jpeg")})).json()["image_url"]
         assert second != first and (await c.get(first)).status_code == 404
         await c.delete(url)
+        await c.post("/api/recipes/batch", json={"recipe_ids": [url.rsplit("/", 1)[1]], "action": "purge"})
         assert (await c.get(second)).status_code == 404
         assert stored == {}  # les photos remplacées ou supprimées ne prennent plus de place
     run(s)

@@ -10,8 +10,11 @@ from database import db
 from models.recipe import Ingredient, Recipe, Section
 
 
+ACTIVE = {"deleted_at": None}  # à ajouter à toute recherche de recettes : écarte celles de la corbeille
+
+
 async def get_owned(recipe_id: str, user: dict) -> dict:
-    doc = await db.recipes.find_one({"recipe_id": recipe_id, "user_id": user["user_id"]}, {"_id": 0})
+    doc = await db.recipes.find_one({"recipe_id": recipe_id, "user_id": user["user_id"], **ACTIVE}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "Recette introuvable")
     return doc

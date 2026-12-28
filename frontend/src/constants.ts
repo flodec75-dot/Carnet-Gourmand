@@ -26,3 +26,6 @@ export const CATEGORY_IMAGES: Record<string, string> = {
   Boisson: unsplash("1544145945-f90425340c7e"),
   "Petit-déjeuner": unsplash("1484723091739-30a097e8f929"),
 };
+
+/** Durée de garde dans la corbeille, en jours ; même valeur dans backend/config.py. */
+export const TRASH_DAYS = 30;

@@ -99,7 +99,7 @@ export default function Profile() {
         </Pressable>
       )}
 
-      <Settings name={user?.name ?? ""} onEditPhoto={openPhoto} onEditName={() => setNameOpen(true)} />
+      <Settings name={user?.name ?? ""} onEditPhoto={openPhoto} onEditName={() => setNameOpen(true)} onOpenTrash={() => router.push("/trash")} />
 
       <Pressable testID="profile-logout-button" onPress={logout} style={({ pressed }) => [styles.logout, pressed && { opacity: 0.7 }]}>
         <Feather name="log-out" size={18} color={colors.error} />

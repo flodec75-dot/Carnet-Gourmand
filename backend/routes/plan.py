@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from config import MEALS
 from database import db
 from models.plan import PlanEntry, PlanIn
-from services.recipes import get_owned
+from services.recipes import ACTIVE, get_owned
 from services.sessions import current_user
 
 router = APIRouter(prefix="/plan")
@@ -28,7 +28,7 @@ async def list_plan(request: Request, start: str, days: int = 7):
     ).sort("created_at", 1).to_list(500)
     # Keep title/photo in sync with the recipe.
     ids = list({d["recipe_id"] for d in docs})
-    recipes = {r["recipe_id"]: r async for r in db.recipes.find({"recipe_id": {"$in": ids}, "user_id": user["user_id"]}, {"_id": 0, "recipe_id": 1, "title": 1, "image_url": 1, "category": 1})}
+    recipes = {r["recipe_id"]: r async for r in db.recipes.find({"recipe_id": {"$in": ids}, "user_id": user["user_id"], **ACTIVE}, {"_id": 0, "recipe_id": 1, "title": 1, "image_url": 1, "category": 1})}
     out = []
     for d in docs:
         r = recipes.get(d["recipe_id"])

@@ -49,13 +49,15 @@ export function SelectionActions({ recipes, bottomInset, onDone, onError }: Acti
   const batch = useMutation({
     mutationFn: (body: Batch) => api<{ count: number }>("/recipes/batch", { method: "POST", body: { recipe_ids: ids, ...body } }),
     onSuccess: (r, { action }) =>
-      onDone(action === "delete" ? tn(r.count, "{n} recette supprimée.", "{n} recettes supprimées.") : tn(r.count, "{n} recette modifiée.", "{n} recettes modifiées.")),
+      onDone(action === "delete" ? tn(r.count, "{n} recette mise à la corbeille.", "{n} recettes mises à la corbeille.") : tn(r.count, "{n} recette modifiée.", "{n} recettes modifiées.")),
     onError: (e: Error) => onError(e.message || t("L'action a échoué. Réessayez.")),
     onSettled: () => {
       setConfirm(false);
       setCategories(false);
       void qc.invalidateQueries({ queryKey: ["recipes"] });
       void qc.invalidateQueries({ queryKey: ["recipe"] });
+      void qc.invalidateQueries({ queryKey: ["trash"] });
+      void qc.invalidateQueries({ queryKey: ["plan"] });
     },
   });
   const shopping = useMutation({

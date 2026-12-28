@@ -15,6 +15,7 @@ from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 from database import client, ensure_indexes  # noqa: E402
 from routes import account, auth, google, imports, photos, plan, profile, recipes, shopping  # noqa: E402
 from services.subscription import revenuecat_key  # noqa: E402
+from services.trash import erase_expired  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +47,12 @@ app.add_middleware(
 async def start_index_build():
     if not revenuecat_key():
         logger.warning("REVENUECAT_SECRET_KEY is not set: Pro limits are NOT enforced by the server")
-    app.state.index_task = asyncio.create_task(ensure_indexes())
+    app.state.index_task = asyncio.create_task(prepare_database())
+
+
+async def prepare_database():
+    await ensure_indexes()
+    await erase_expired()
 
 
 @app.on_event("shutdown")

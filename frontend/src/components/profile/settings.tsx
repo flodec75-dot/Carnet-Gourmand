@@ -12,10 +12,10 @@ const THEMES: { key: ThemeChoice; label: string }[] = [
   { key: "auto", label: "Automatique" },
 ];
 
-type Props = { name: string; onEditPhoto: () => void; onEditName: () => void };
+type Props = { name: string; onEditPhoto: () => void; onEditName: () => void; onOpenTrash: () => void };
 
-/** Réglages du profil : photo, nom, langue et thème. */
-export function Settings({ name, onEditPhoto, onEditName }: Props) {
+/** Réglages du profil : photo, nom, corbeille, langue et thème. */
+export function Settings({ name, onEditPhoto, onEditName, onOpenTrash }: Props) {
   const styles = useStyles();
   const { language, theme } = usePreferences();
   return (
@@ -23,6 +23,7 @@ export function Settings({ name, onEditPhoto, onEditName }: Props) {
       <Text style={styles.title}>{t("Paramètres")}</Text>
       <Row id="photo" icon="camera" label={t("Photo de profil")} onPress={onEditPhoto} />
       <Row id="name" icon="user" label={t("Nom")} value={name} onPress={onEditName} />
+      <Row id="trash" icon="trash-2" label={t("Corbeille")} onPress={onOpenTrash} />
       <Text style={styles.label}>{t("Langue")}</Text>
       <Choices id="language" options={LANGUAGES} value={language} onChange={(key) => setPreferences({ language: key })} />
       <Text style={styles.hint}>{t("Les recettes gardent la langue dans laquelle elles ont été enregistrées.")}</Text>
@@ -33,7 +34,7 @@ export function Settings({ name, onEditPhoto, onEditName }: Props) {
   );
 }
 
-type RowProps = { id: string; icon: "camera" | "user"; label: string; value?: string; onPress: () => void };
+type RowProps = { id: string; icon: "camera" | "user" | "trash-2"; label: string; value?: string; onPress: () => void };
 
 function Row({ id, icon, label, value, onPress }: RowProps) {
   const { colors } = useTheme();

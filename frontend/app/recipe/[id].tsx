@@ -87,6 +87,8 @@ export default function RecipeDetail() {
     mutationFn: () => api(`/recipes/${id}`, { method: "DELETE" }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["recipes"] });
+      qc.invalidateQueries({ queryKey: ["trash"] });
+      qc.invalidateQueries({ queryKey: ["plan"] });
       setConfirmDelete(false);
       goBack();
     },

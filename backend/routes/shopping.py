@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from database import db
 from models.shopping import FromPlanIn, FromRecipeIn, ShoppingIn, ShoppingItem, ShoppingPatch
-from services.recipes import get_owned
+from services.recipes import ACTIVE, get_owned
 from services.sessions import current_user
 from services.shopping import add_ingredients
 from services.subscription import require_pro
@@ -59,7 +59,7 @@ async def shopping_from_plan(body: FromPlanIn, request: Request):
     added = 0
     planned = 0
     for e in entries:
-        recipe = await db.recipes.find_one({"recipe_id": e["recipe_id"], "user_id": user["user_id"]}, {"_id": 0})
+        recipe = await db.recipes.find_one({"recipe_id": e["recipe_id"], "user_id": user["user_id"], **ACTIVE}, {"_id": 0})
         if recipe:
             planned += 1
             added += await add_ingredients(user, recipe, 1.0)

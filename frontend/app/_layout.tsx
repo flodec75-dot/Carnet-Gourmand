@@ -53,6 +53,7 @@ function Gate() {
         <Stack.Screen name="share/[id]" options={{ animation: "slide_from_bottom" }} />
         <Stack.Screen name="paywall" options={{ animation: "slide_from_bottom" }} />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="trash" />
       </Stack>
       {loading && (
         <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.surface }]} testID="app-loading">

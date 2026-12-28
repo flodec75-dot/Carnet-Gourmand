@@ -21,6 +21,8 @@ export type Recipe = {
   favorite: boolean;
   notes: string;
   created_at: string;
+  /** Date de mise à la corbeille ; null pour une recette du carnet. */
+  deleted_at?: string | null;
 };
 export type ShoppingItem = {
   item_id: string;

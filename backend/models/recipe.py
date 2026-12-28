@@ -37,6 +37,7 @@ class Recipe(BaseModel):
     favorite: bool = False
     notes: str = ""
     created_at: str
+    deleted_at: Optional[str] = None  # date de mise à la corbeille
 
     @model_validator(mode="after")
     def keep_sections_and_lists_in_sync(self):
@@ -79,5 +80,5 @@ class RecipeUpdate(BaseModel):
 class RecipeBatchIn(BaseModel):
     """Une même action sur plusieurs recettes."""
     recipe_ids: List[Annotated[str, StringConstraints(max_length=100)]] = Field(..., min_length=1, max_length=500)
-    action: Literal["delete", "favorite", "unfavorite", "category"]
+    action: Literal["delete", "favorite", "unfavorite", "category", "restore", "purge"]
     category: Optional[str] = None
