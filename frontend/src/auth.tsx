@@ -6,6 +6,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Platform } from "react-native";
 
 import { AuthError, BASE_URL, User, api, setAuthToken, setUnauthorizedHandler } from "@/src/api";
+import { askGoogleAccount, canUseGoogleWindow, forgetGoogleAccount } from "@/src/google-window";
 import { queryClient } from "@/src/query-client";
 import { storage } from "@/src/utils/storage";
 
@@ -132,7 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [signInWithSession]);
 
-  const login = useCallback(async () => {
+  const loginWithBrowser = useCallback(async () => {
     setError(null);
     const rawHost = Constants.expoConfig?.hostUri;
     const hostUri = rawHost?.split("?")[0];
@@ -166,10 +167,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [submitCode]);
 
+  const login = useCallback(async () => {
+    if (!canUseGoogleWindow) return loginWithBrowser();
+    setError(null);
+    setSigningIn(true);
+    const post = (path: string, body: object) =>
+      fetch(`${BASE_URL}/api/auth/google/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let idToken: string | null;
+    try {
+      const res = await post("app/nonce", {});
+      if (!res.ok) throw new Error(`nonce ${res.status}`);
+      const { nonce, client_id } = await res.json();
+      idToken = await askGoogleAccount(client_id, nonce);
+    } catch (e) {
+      // Services Google absents ou fenêtre indisponible : la connexion par le navigateur reste possible.
+      console.log("[auth] google window error", String(e));
+      setSigningIn(false);
+      return loginWithBrowser();
+    }
+    try {
+      if (!idToken) return; // annulé
+      const res = await post("app", { id_token: idToken });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) await signInWithSession(data.session_token, data.user);
+      else setError(typeof data.detail === "string" ? data.detail : "Erreur de connexion. Veuillez réessayer.");
+    } catch (e) {
+      console.log("[auth] google app error", String(e));
+      setError("Connexion impossible. Vérifiez votre réseau et réessayez.");
+    } finally {
+      setSigningIn(false);
+    }
+  }, [loginWithBrowser, signInWithSession]);
+
   const logout = useCallback(async () => {
     try {
       await api("/auth/logout", { method: "POST" });
     } catch {}
+    await forgetGoogleAccount().catch(() => {});
     await clearSession();
   }, [clearSession]);
 

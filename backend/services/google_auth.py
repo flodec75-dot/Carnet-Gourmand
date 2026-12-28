@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
+KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs"
+KEYS_LIFETIME = 3600
 ISSUERS = ("https://accounts.google.com", "accounts.google.com")
 
 
@@ -56,11 +58,49 @@ async def fetch_google_profile(code: str, verifier: str) -> dict:
         claims = jwt.decode(r.json()["id_token"], options={"verify_signature": False})
     except (KeyError, ValueError, jwt.PyJWTError):
         raise HTTPException(401, "Réponse de Google illisible")
+    return checked_profile(claims)
+
+
+def checked_profile(claims: dict) -> dict:
+    """Vérifie que l'identité est récente, destinée à notre app et avec une adresse confirmée."""
     valid = (claims.get("iss") in ISSUERS and claims.get("aud") == os.environ["GOOGLE_CLIENT_ID"]
              and claims.get("exp", 0) > time.time() and claims.get("sub"))
     if not valid or not claims.get("email") or claims.get("email_verified") is not True:
         raise HTTPException(401, "Adresse Google non vérifiée")
     return {"sub": claims["sub"], "email": claims["email"].strip().lower(), "name": claims.get("name"), "picture": claims.get("picture")}
+
+
+_keys: dict = {"by_id": {}, "at": 0.0}
+
+
+async def google_key(key_id: str):
+    """Clé publique de Google qui a signé un jeton. Google change ses clés régulièrement."""
+    age = time.time() - _keys["at"]
+    # Une clé inconnue fait relire la liste, une fois par minute au plus.
+    if age > KEYS_LIFETIME or (key_id not in _keys["by_id"] and age > 60):
+        try:
+            async with httpx.AsyncClient(timeout=20) as client:
+                r = await client.get(KEYS_URL)
+            r.raise_for_status()
+            by_id = {k.key_id: k.key for k in jwt.PyJWKSet.from_dict(r.json()).keys}
+        except (httpx.HTTPError, ValueError, jwt.PyJWTError) as exc:
+            logger.warning("google keys request failed: %r", exc)
+            raise HTTPException(502, "Service de connexion indisponible")
+        _keys.update(by_id=by_id, at=time.time())
+    if key_id not in _keys["by_id"]:
+        raise HTTPException(401, "Connexion Google refusée")
+    return _keys["by_id"][key_id]
+
+
+async def read_app_token(id_token: str) -> tuple[dict, str]:
+    """Identité et nonce d'un jeton transmis par l'app. Il passe par le téléphone : sa signature est vérifiée."""
+    try:
+        key = await google_key(str(jwt.get_unverified_header(id_token).get("kid")))
+        claims = jwt.decode(id_token, key, algorithms=["RS256"], audience=os.environ["GOOGLE_CLIENT_ID"], leeway=10)
+    except jwt.PyJWTError as exc:
+        logger.warning("google app token refused: %r", exc)
+        raise HTTPException(401, "Connexion Google refusée")
+    return checked_profile(claims), str(claims.get("nonce") or "")
 
 
 async def sign_in_google_user(profile: dict) -> dict:

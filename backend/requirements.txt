@@ -15,6 +15,7 @@ boto3==1.44.18
 # Connexion
 bcrypt==5.1.0
 PyJWT==2.15.1
+cryptography==51.0.1
 # Images
 pillow==13.0.0
 pillow_heif==1.9.0

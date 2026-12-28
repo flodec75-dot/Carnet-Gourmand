@@ -27,3 +27,7 @@ class ResetIn(BaseModel):
 class GoogleClaimIn(BaseModel):
     nonce: str
     code: str = Field(..., max_length=20)
+
+
+class GoogleTokenIn(BaseModel):
+    id_token: str = Field(..., max_length=5000)

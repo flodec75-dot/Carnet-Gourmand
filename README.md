@@ -67,6 +67,8 @@ Cloud Run, saisissez-les dans « Variables et secrets ». **Ne mettez jamais ces
 3. Saisissez les réglages ci-dessus. `PUBLIC_URL` n'est connue qu'après la première installation : ajoutez-la ensuite.
 4. Dans la console Google (« Clients » OAuth, type « Application Web »), déclarez l'adresse de retour :
    `<PUBLIC_URL>/api/auth/google/callback`.
+   Ajoutez aussi un client de type « Android » (nom du paquet de `frontend/app.json` et empreinte SHA-1 de la clé qui
+   signe l'APK, visible avec `eas credentials`) : il permet la fenêtre Google du téléphone. Rien à copier dans l'app.
 5. Dans Atlas, autorisez les connexions depuis `0.0.0.0/0` : Cloud Run n'a pas d'adresse fixe. Le mot de passe de la base
    est alors la seule protection : il doit être long et généré au hasard.
 6. Vérifiez que `<PUBLIC_URL>/health` répond `{"status":"ok"}`.

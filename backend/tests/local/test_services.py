@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 import conftest
 from services import ai, google_auth
@@ -107,6 +108,68 @@ def test_bad_google_identity_refused(run, db, google, monkeypatch, change):
         page = await c.get("/api/auth/google/callback", params={"state": q["state"], "code": "abc"})
         assert page.status_code == 401 and 'code=""' in page.text
         assert (await claim(c, "000000")).status_code == 404
+    run(s)
+
+
+KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+@pytest.fixture
+def google_keys(monkeypatch):
+    """Faux Google qui publie sa clé publique."""
+    jwk = {**jwt.algorithms.RSAAlgorithm.to_jwk(KEY.public_key(), as_dict=True), "kid": "k1", "alg": "RS256", "use": "sig"}
+    monkeypatch.setattr(google_auth, "_keys", {"by_id": {}, "at": 0.0})
+    real = httpx.AsyncClient
+    monkeypatch.setattr(google_auth.httpx, "AsyncClient",
+                        lambda **k: real(**{"transport": httpx.MockTransport(lambda req: httpx.Response(200, json={"keys": [jwk]})), **k}))
+
+
+def app_token(google, nonce, key=KEY, kid="k1", **change):
+    return jwt.encode({**google.claims, "nonce": nonce, **change}, key, algorithm="RS256", headers={"kid": kid})
+
+
+async def app_nonce(c):
+    r = await c.post("/api/auth/google/app/nonce")
+    assert r.status_code == 200 and r.json()["client_id"] == "app-google"
+    return r.json()["nonce"]
+
+
+def test_app_sign_in(run, db, google, google_keys):
+    async def s(c):
+        token = app_token(google, await app_nonce(c))
+        r = await c.post("/api/auth/google/app", json={"id_token": token})
+        assert r.status_code == 200 and r.json()["user"]["email"] == "flo@b.fr" and r.json()["session_token"]
+        assert (await c.post("/api/auth/google/app", json={"id_token": token})).status_code == 401  # déjà utilisé
+    run(s)
+
+
+@pytest.mark.parametrize("change", [
+    {"key": OTHER_KEY}, {"kid": "inconnue"}, {"aud": "autre-app"}, {"iss": "https://evil.example"}, {"exp": 1},
+    {"email_verified": False}, {"nonce": "invente"}, {"nonce": None},
+])
+def test_bad_app_token_refused(run, db, google, google_keys, change):
+    async def s(c):
+        nonce = await app_nonce(c)
+        token = app_token(google, **{"nonce": nonce, **change})
+        assert (await c.post("/api/auth/google/app", json={"id_token": token})).status_code == 401
+        assert await db.users.count_documents({}) == 2  # aucun compte créé
+    run(s)
+
+
+def test_unsigned_app_token_refused(run, db, google, google_keys):
+    async def s(c):
+        nonce = await app_nonce(c)
+        for token in ("abc", jwt.encode({**google.claims, "nonce": nonce}, None, algorithm="none", headers={"kid": "k1"}),
+                      jwt.encode({**google.claims, "nonce": nonce}, "x" * 32, headers={"kid": "k1"})):
+            assert (await c.post("/api/auth/google/app", json={"id_token": token})).status_code == 401
+    run(s)
+
+
+def test_web_nonce_is_not_an_app_nonce(run, db, google, google_keys):
+    async def s(c):
+        await start(c)
+        assert (await c.post("/api/auth/google/app", json={"id_token": app_token(google, NONCE)})).status_code == 401
     run(s)
 
 

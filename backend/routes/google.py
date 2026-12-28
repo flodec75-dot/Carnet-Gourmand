@@ -6,10 +6,14 @@
 
 Le code empêche quelqu'un qui enverrait son propre lien de connexion à une victime de récupérer la
 session de celle-ci : seule la personne qui s'est connectée le voit.
+
+Sur Android, l'app utilise plutôt la fenêtre Google du téléphone : elle demande un nonce à
+/auth/google/app/nonce, puis envoie le jeton signé par Google à /auth/google/app.
 """
 
 import hmac
 import json
+import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -22,8 +26,8 @@ from pymongo.errors import DuplicateKeyError
 
 from config import ROOT_DIR
 from database import db
-from models.auth import GoogleClaimIn
-from services.google_auth import fetch_google_profile, google_login_url, sign_in_google_user
+from models.auth import GoogleClaimIn, GoogleTokenIn
+from services.google_auth import fetch_google_profile, google_login_url, read_app_token, sign_in_google_user
 from services.rate_limit import client_ip, rate_limit
 
 router = APIRouter(prefix="/auth/google")
@@ -56,6 +60,25 @@ async def google_start(request: Request, nonce: str, app: str = ""):
     except DuplicateKeyError:
         raise HTTPException(409, "Connexion déjà utilisée")
     return RedirectResponse(google_login_url(state, verifier), 302, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/app/nonce")
+async def google_app_nonce(request: Request):
+    """Prépare une connexion avec la fenêtre Google du téléphone."""
+    await rate_limit(f"google:ip:{client_ip(request)}", 60, 900)
+    nonce, now = secrets.token_hex(32), datetime.now(timezone.utc)
+    await db.auth_handoffs.insert_one({"nonce": f"app:{nonce}", "created_at": now, "expires_at": now + timedelta(minutes=10)})
+    return {"nonce": nonce, "client_id": os.environ["GOOGLE_CLIENT_ID"]}
+
+
+@router.post("/app")
+async def google_app(body: GoogleTokenIn, request: Request):
+    await rate_limit(f"google:ip:{client_ip(request)}", 60, 900)
+    profile, nonce = await read_app_token(body.id_token)
+    # Le nonce est effacé dès sa première utilisation : un jeton intercepté ne peut pas resservir.
+    if not await db.auth_handoffs.find_one_and_delete({"nonce": f"app:{nonce}", "expires_at": {"$gt": datetime.now(timezone.utc)}}):
+        raise HTTPException(401, "Connexion expirée. Recommencez avec Google.")
+    return await sign_in_google_user(profile)
 
 
 @router.get("/callback")
