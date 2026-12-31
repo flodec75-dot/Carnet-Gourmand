@@ -18,7 +18,8 @@ import { useShareIntentContext } from "expo-share-intent";
 import { fonts, radius, spacing } from "@/src/fonts";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, useTheme } from "@/src/theme";
-import { t } from "@/src/i18n";
+import { MAX_IMPORT_TEXT } from "@/src/constants";
+import { locale, t } from "@/src/i18n";
 
 export default function ImportScreen() {
   const insets = useSafeAreaInsets();
@@ -58,9 +59,10 @@ export default function ImportScreen() {
     resetShareIntent();
   }, [hasShareIntent, shareIntent, resetShareIntent]);
 
+  const extraChars = text.length - MAX_IMPORT_TEXT;
   const canSubmit =
     !loading &&
-    ((mode === "url" && url.trim().length > 5) || (mode === "text" && text.trim().length > 20) || (mode === "photo" && photos.length > 0));
+    ((mode === "url" && url.trim().length > 5) || (mode === "text" && text.trim().length > 20 && extraChars <= 0) || (mode === "photo" && photos.length > 0));
 
   const submit = async () => {
     if (loading) return;
@@ -173,6 +175,14 @@ export default function ImportScreen() {
               textAlignVertical="top"
               style={[styles.input, styles.textarea]}
             />
+            <Text style={[styles.counter, extraChars > 0 && styles.counterOver]} testID="import-text-counter">
+              {t("{n} / {max} caractères", { n: text.length.toLocaleString(locale()), max: MAX_IMPORT_TEXT.toLocaleString(locale()) })}
+            </Text>
+            {extraChars > 0 && (
+              <Text style={styles.tooLong} testID="import-text-too-long">
+                {t("Texte trop long (en trop : {n}). Gardez seulement la partie avec la recette.", { n: extraChars.toLocaleString(locale()) })}
+              </Text>
+            )}
           </View>
         )}
 
@@ -251,6 +261,9 @@ const useStyles = makeStyles((c) => ({
     color: c.onSurface,
   },
   textarea: { minHeight: 260 },
+  counter: { fontFamily: fonts.body, fontSize: 13, color: c.muted, marginTop: spacing.sm, textAlign: "right" },
+  counterOver: { fontFamily: fonts.bold, color: c.error },
+  tooLong: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: c.error, marginTop: spacing.xs },
   hint: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: c.muted, marginTop: spacing.sm },
   errorBox: {
     flexDirection: "row",

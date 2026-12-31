@@ -94,11 +94,16 @@ def test_import_text_and_usage(run, ai):
         assert (r["title"], r["source_type"], names(r), r["steps"]) == ("Crêpes", "text", ["oeufs", "farine"], ["Mélanger.", "Cuire."])
         assert (await c.get("/api/usage")).json() == {"ai_imports": 1}
         assert (await c.post("/api/import/text", json={"text": "court"})).status_code == 422
+        long_text = "recette " * 12_500  # 100 000 caractères : lu en entier
+        assert (await c.post("/api/import/text", json={"text": long_text})).status_code == 200
+        assert ai.messages[-1].text == long_text
+        r = await c.post("/api/import/text", json={"text": long_text + "x"})
+        assert r.status_code == 422 and "trop long" in r.json()["detail"]
         ai.reply = {"is_recipe": False}
         assert (await c.post("/api/import/text", json=TEXT)).status_code == 422
         ai.reply = RuntimeError("panne")
         assert (await c.post("/api/import/text", json=TEXT)).status_code == 502
-        assert (await c.get("/api/usage")).json() == {"ai_imports": 1}
+        assert (await c.get("/api/usage")).json() == {"ai_imports": 2}
     run(s)
 
 

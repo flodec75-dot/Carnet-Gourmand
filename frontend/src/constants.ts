@@ -8,6 +8,9 @@ export const SUBSCRIPTIONS_ENABLED = false;
 /** Imports par l'IA offerts avec la formule gratuite. La saisie manuelle est toujours gratuite. */
 export const FREE_AI_IMPORTS = 5;
 
+/** Caractères par import de texte. Même valeur que MAX_IMPORT_TEXT dans backend/config.py. */
+export const MAX_IMPORT_TEXT = 100_000;
+
 /** Photos par import : les pages d'une même recette. Même valeur que MAX_PHOTOS dans backend/config.py. */
 export const MAX_PHOTOS = 8;
 

@@ -6,7 +6,7 @@ from typing import List
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
-from config import MAX_PHOTOS
+from config import MAX_IMPORT_TEXT, MAX_PHOTOS
 from database import db
 from models.imports import ImageB64In, ImagesB64In, TextIn, UrlIn
 from services.ai import ai_extract
@@ -44,8 +44,10 @@ async def import_text(body: TextIn, request: Request):
     user = await current_user(request)
     if len(body.text.strip()) < 20:
         raise HTTPException(422, "Le texte est trop court pour contenir une recette.")
+    if len(body.text) > MAX_IMPORT_TEXT:  # refuser plutôt que couper : la fin de la recette manquerait sans que personne le voie
+        raise HTTPException(422, "Le texte est trop long. Gardez seulement la partie avec la recette.")
     async with ai_import_slot(user):
-        data = await ai_extract(body.text[:20000])
+        data = await ai_extract(body.text)
         return await save_recipe(user, data, "text")
 
 
